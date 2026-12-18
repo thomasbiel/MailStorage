@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+        <UserSecretsId>dotnet-MailStorage-74fcff04-cbc8-41ce-913f-d304b782fa70</UserSecretsId>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="MailKit" />
+        <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Update="THIRD-PARTY-NOTICES.md;Licenses/**/*"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>
