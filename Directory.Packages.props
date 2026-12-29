@@ -1,0 +1,15 @@
+<Project>
+    <PropertyGroup>
+        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageVersion Include="MailKit" Version="5.2.1" />
+        <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+        <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.16" />
+        <PackageVersion Include="System.Drawing.Common" Version="10.0.15" />
+        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+        <PackageVersion Include="NUnit" Version="5.0.0" />
+        <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
+    </ItemGroup>
+</Project>

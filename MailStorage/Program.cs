@@ -1,15 +1,27 @@
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using MailKit.Security;
 using MailStorage;
+using Microsoft.Extensions.Options;
 
-var builder = WebApplication.CreateBuilder(args);
+var isImport = args.Length > 0 && args[0] == ArchiveImportCommand.CommandName;
+var command = args.FirstOrDefault();
+var isPop3Command = command is Pop3AccountCommand.SetPassword or Pop3AccountCommand.TestConnection;
+var configurationArgs = isImport ? [] : isPop3Command ? args[1..] : args;
+var builder = WebApplication.CreateBuilder(configurationArgs);
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true)
+    .AddEnvironmentVariables()
+    .AddCommandLine(configurationArgs);
 builder.Services.AddWindowsService(options => options.ServiceName = builder.Environment.ApplicationName);
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(
+        new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
 builder.Services.AddOptions<EmailFetcherOptions>()
     .BindConfiguration(EmailFetcherOptions.SectionName)
     .Validate(
-        options => string.IsNullOrWhiteSpace(options.Host) ||
-            (!string.IsNullOrWhiteSpace(options.UserName) && !string.IsNullOrEmpty(options.Password)),
-        "EmailFetcher requires UserName and Password when Host is configured.")
+        options => !options.IsConfigured || !string.IsNullOrWhiteSpace(options.UserName),
+        "EmailFetcher requires UserName when Host is configured.")
     .Validate(options => options.Port is > IPEndPoint.MinPort and <= IPEndPoint.MaxPort,
         "EmailFetcher:Port must be a valid TCP port.")
     .Validate(
@@ -23,8 +35,73 @@ builder.Services.AddOptions<EmailFetcherOptions>()
     .Validate(options => !string.IsNullOrWhiteSpace(options.StoragePath), "EmailFetcher:StoragePath is required.")
     .ValidateOnStart();
 
-builder.Services.AddHostedService<EmailFetcher>();
+builder.Services.AddOptions<EmailSenderOptions>()
+    .BindConfiguration(EmailSenderOptions.SectionName)
+    .Validate(options => options.Port is > IPEndPoint.MinPort and <= IPEndPoint.MaxPort,
+        "EmailSender:Port must be a valid TCP port.")
+    .Validate(options => options.SocketOptions is SecureSocketOptions.StartTls or SecureSocketOptions.SslOnConnect,
+        "EmailSender requires TLS.")
+    .ValidateOnStart();
 
-var app = builder.Build();
-app.MapGet("/", () => "MailStorage");
-app.Run();
+builder.Services.AddHostedService<EmailFetcher>();
+builder.Services.AddHostedService<ArchiveAttachmentIndexer>();
+builder.Services.AddSingleton<IPop3CredentialStore>(_ => OperatingSystem.IsWindows()
+    ? new WindowsCredentialStore()
+    : OperatingSystem.IsMacOS() ? new MacKeychainStore()
+    : OperatingSystem.IsLinux() ? new LinuxSecretServiceStore()
+    : throw new PlatformNotSupportedException("No operating-system credential store is available."));
+
+builder.Services.AddSingleton<Pop3Connection>();
+builder.Services.AddSingleton<EmailSender>();
+builder.Services.AddSingleton<Pop3AccountCommand>();
+builder.Services.AddSingleton(services =>
+{
+    var settings = services.GetRequiredService<IOptions<EmailFetcherOptions>>().Value;
+    var environment = services.GetRequiredService<IHostEnvironment>();
+    var directory = settings.ResolveStoragePath(environment.ContentRootPath);
+    Directory.CreateDirectory(directory);
+    return new ArchiveDatabase(Path.Combine(directory, "mailstorage.sqlite"));
+});
+
+builder.Services.AddSingleton<ArchiveQueries>();
+builder.Services.AddSingleton<IFileTypeIconProvider>(services => OperatingSystem.IsWindows()
+    ? new WindowsFileTypeIconProvider(services.GetRequiredService<ILogger<WindowsFileTypeIconProvider>>())
+    : new UnavailableFileTypeIconProvider());
+builder.Services.AddSingleton<ArchiveFlagStore>();
+builder.Services.AddSingleton<ArchiveRuleStore>();
+builder.Services.AddSingleton<ArchiveImportCommand>();
+
+await using var app = builder.Build();
+if (isImport)
+{
+    var import = app.Services.GetRequiredService<ArchiveImportCommand>();
+    return import.Run(args.AsSpan(1), Console.Out, Console.Error);
+}
+
+if (isPop3Command)
+{
+    var pop3 = app.Services.GetRequiredService<Pop3AccountCommand>();
+    return await pop3.RunAsync(command!, Console.Out, Console.Error);
+}
+
+app.Use(async (context, next) =>
+{
+    if (context.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.Headers.CacheControl = "no-store";
+    }
+
+    await next(context);
+});
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapArchiveEndpoints();
+await app.RunAsync();
+return 0;

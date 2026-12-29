@@ -1,5 +1,12 @@
 # Repository instructions
 
+## Clean code and dependency management
+
+- Apply clean code principles to all changes. Use meaningful names, keep responsibilities focused,
+  favor simple control flow, and reuse existing logic where it preserves behavior and clarity.
+- Manage all NuGet package versions centrally in the root `Directory.Packages.props`.
+  Omit versions from individual `PackageReference` items.
+
 ## Bug fixes
 
 - Every bug fix must include an associated regression test in the same change.
@@ -55,9 +62,3 @@
   external links. Keep the original notices when updating a package.
 - Record the corresponding upstream source/version and whether the dependency
   has been modified.
-
-## Project layout
-
-- Keep the application and core code together in `Source/NoTunes/NoTunes.csproj`.
-- Give each project a separate directory that does not contain other projects.
-- Group the platform projects in the `Platform` solution folder.

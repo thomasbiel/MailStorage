@@ -1,37 +1,38 @@
-using System.Security.Cryptography;
-using System.Text;
-using MailKit.Net.Pop3;
 using Microsoft.Extensions.Options;
 
 namespace MailStorage;
 
-public class EmailFetcher(
+internal sealed class EmailFetcher(
     IOptions<EmailFetcherOptions> options,
     IHostEnvironment environment,
+    Pop3Connection connection,
+    ArchiveDatabase database,
     ILogger<EmailFetcher> logger) : BackgroundService
 {
-    private const string MessageFileExtension = ".eml";
-    private const string TemporaryFileExtension = ".tmp";
+    private readonly IOptions<EmailFetcherOptions> options = options;
+    private readonly IHostEnvironment environment = environment;
+    private readonly Pop3Connection connection = connection;
+    private readonly ArchiveDatabase database = database;
+    private readonly ILogger<EmailFetcher> logger = logger;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var settings = options.Value;
-        if (string.IsNullOrWhiteSpace(settings.Host))
+        var settings = this.options.Value;
+        if (!settings.Enabled || !settings.IsConfigured)
         {
-            logger.LogInformation("POP3 fetching is disabled until a server is configured.");
+            this.logger.LogInformation("POP3 fetching is disabled.");
             return;
         }
 
-        var storagePath = Path.GetFullPath(settings.StoragePath, environment.ContentRootPath);
-        var mailboxId = HashText($"{settings.Host.ToLowerInvariant()}\n{settings.Port}\n{settings.UserName}");
-        var mailboxPath = Path.Combine(storagePath, mailboxId);
+        var storagePath = settings.ResolveStoragePath(this.environment.ContentRootPath);
+        var archive = new Pop3FileArchive(storagePath, settings);
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                var savedCount = await FetchAsync(settings, mailboxPath, stoppingToken);
-                logger.LogInformation("POP3 fetch completed. Saved {MessageCount} new messages.", savedCount);
+                var savedCount = await this.FetchAsync(settings, archive, stoppingToken);
+                this.logger.LogInformation("POP3 fetch completed. Saved {MessageCount} new messages.", savedCount);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -39,48 +40,50 @@ public class EmailFetcher(
             }
             catch (Exception exception)
             {
-                logger.LogError(exception, "POP3 fetch failed. Retrying in {PollInterval}.", settings.PollInterval);
+                this.logger.LogError(
+                    exception,
+                    "POP3 fetch failed. Retrying in {PollInterval}.",
+                    settings.PollInterval);
             }
 
             await Task.Delay(settings.PollInterval, stoppingToken);
         }
     }
 
-    private static async Task<int> FetchAsync(
+    internal async Task<int> FetchAsync(
         EmailFetcherOptions settings,
-        string mailboxPath,
+        Pop3FileArchive archive,
         CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(mailboxPath);
-        await using var client = new Pop3Client();
-        await client.ConnectAsync(
-            settings.Host,
-            settings.Port,
-            settings.SocketOptions,
-            cancellationToken);
-
-        await client.AuthenticateAsync(settings.UserName, settings.Password, cancellationToken);
+        archive.EnsureDirectoryExists();
+        await using var client = await this.connection.OpenAsync(settings, cancellationToken);
+        using var archiveConnection = this.database.OpenConnection();
+        var inbox = new Pop3ArchiveWriter(archiveConnection, archive.MailboxKey, settings.UserName);
 
         var messageUids = client.SupportsUids ? await client.GetMessageUidsAsync(cancellationToken) : null;
         var savedCount = 0;
         for (var index = 0; index < client.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var messagePath = messageUids is null
-                ? null
-                : Path.Combine(mailboxPath, $"uid-{HashText(messageUids[index])}{MessageFileExtension}");
-
-            if (File.Exists(messagePath))
+            var uid = messageUids?[index];
+            if (uid is not null && inbox.ContainsUid(uid))
             {
                 continue;
             }
 
-            await using var message = await client.GetStreamAsync(index, cancellationToken: cancellationToken);
-            if (await SaveMessageAsync(
-                    message,
-                    mailboxPath,
-                    messagePath,
-                    cancellationToken))
+            var path = archive.FindByUid(uid);
+            if (path is null)
+            {
+                await using var message = await client.GetStreamAsync(index, cancellationToken: cancellationToken);
+                path = await archive.SaveMessageAsync(message, uid, cancellationToken);
+            }
+
+            var mime = await File.ReadAllBytesAsync(path, cancellationToken);
+            if (inbox.SaveMessage(
+                mime,
+                uid,
+                File.GetLastWriteTimeUtc(path),
+                cancellationToken))
             {
                 savedCount++;
             }
@@ -88,50 +91,5 @@ public class EmailFetcher(
 
         await client.DisconnectAsync(quit: true, cancellationToken);
         return savedCount;
-    }
-
-    private static async Task<bool> SaveMessageAsync(
-        Stream message,
-        string mailboxPath,
-        string? messagePath,
-        CancellationToken cancellationToken)
-    {
-        var temporaryPath = Path.Combine(mailboxPath, $"{Guid.NewGuid():N}{TemporaryFileExtension}");
-        try
-        {
-            await using (var file = new FileStream(temporaryPath, new FileStreamOptions
-            {
-                Mode = FileMode.CreateNew,
-                Access = FileAccess.ReadWrite,
-                Share = FileShare.None,
-                Options = FileOptions.Asynchronous
-            }))
-            {
-                await message.CopyToAsync(file, cancellationToken);
-                if (messagePath is null)
-                {
-                    file.Position = 0;
-                    var hash = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken));
-                    messagePath = Path.Combine(mailboxPath, $"content-{hash}{MessageFileExtension}");
-                }
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, messagePath);
-            return true;
-        }
-        catch (IOException) when (File.Exists(messagePath))
-        {
-            return false;
-        }
-        finally
-        {
-            File.Delete(temporaryPath);
-        }
-    }
-
-    private static string HashText(string value)
-    {
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     }
 }

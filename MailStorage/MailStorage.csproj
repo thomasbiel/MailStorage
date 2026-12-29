@@ -10,10 +10,15 @@
 
     <ItemGroup>
         <PackageReference Include="MailKit" />
+        <PackageReference Include="Microsoft.Data.Sqlite" />
         <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+        <PackageReference Include="System.Drawing.Common" />
     </ItemGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="MailStorage.Tests" />
+        <EmbeddedResource Include="Migrations/*.sql" />
+        <Content Update="appsettings.Local.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
         <None Update="THIRD-PARTY-NOTICES.md;Licenses/**/*"
               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
