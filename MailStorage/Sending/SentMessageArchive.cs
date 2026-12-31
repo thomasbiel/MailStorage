@@ -7,11 +7,16 @@ internal sealed class SentMessageArchive
     private readonly ArchiveDatabase database;
     private readonly ArchiveAccountStore? accounts;
     private readonly Pop3ConnectionSettings? options;
+    private readonly ArchiveChangeNotifier? notifier;
 
-    internal SentMessageArchive(ArchiveDatabase database, ArchiveAccountStore accounts)
+    internal SentMessageArchive(
+        ArchiveDatabase database,
+        ArchiveAccountStore accounts,
+        ArchiveChangeNotifier? notifier = null)
     {
         this.database = database;
         this.accounts = accounts;
+        this.notifier = notifier;
     }
 
     internal SentMessageArchive(ArchiveDatabase database, Pop3ConnectionSettings options)
@@ -68,7 +73,7 @@ internal sealed class SentMessageArchive
         if (sentFolderId is null) return null;
 
         var writer = new ArchiveMessageWriter(connection, accountId);
-        var (messageId, _, _) = writer.GetOrAdd(
+        var (messageId, isNew, _) = writer.GetOrAdd(
             mime,
             transaction,
             cancellationToken,
@@ -76,6 +81,11 @@ internal sealed class SentMessageArchive
             sentFolderId);
         cancellationToken.ThrowIfCancellationRequested();
         transaction.Commit();
+        if (isNew)
+        {
+            this.notifier?.NotifyMessagesChanged();
+        }
+
         return messageId;
     }
 }

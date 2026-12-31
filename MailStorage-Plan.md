@@ -61,6 +61,7 @@ Aktiver Ordner, Textsuche und Sortierung stehen in der URL. Beim Neuladen stellt
 | `GET /api/messages?folderId=42&sort=receivedAt&direction=desc` | Nachrichten aus dem gewählten Ordner als JSON. Für Systemordner steht auch `systemFolder=inbox`, `systemFolder=sent` oder `systemFolder=trash` zur Verfügung. `search` durchsucht die Mails in diesem Ordner. |
 | `GET /api/messages/42` | Nachrichtendetails mit Klartext, aktuellem Ordner und Anhangsmetadaten. |
 | `GET /api/messages/42/rule-source` | Betreff, Absender- und Empfängeradressen sowie Klartext für den Regeleditor. |
+| `GET /api/events` | Server-Sent-Events-Stream; meldet `messages-changed`, wenn neue Mails archiviert wurden, damit die Oberfläche Liste und Ordnerzähler aktualisiert. |
 | `GET /api/accounts` | Konten mit POP3-/SMTP-Einstellungen und Status des letzten Abrufs als JSON. |
 | `POST /api/accounts`, `PUT /api/accounts/7`, `DELETE /api/accounts/7` | Legt ein Konto an, ändert seine Daten oder löscht es. `pop3PollIntervalMinutes` legt das Abrufintervall fest. `pop3RetentionMonths` setzt die Aufbewahrung auf dem Server. `0` schaltet die Bereinigung ab. |
 | `POST /api/accounts/7/test` | Prüft POP3 und SMTP nacheinander und liefert die Ergebnisse für beide Dienste zurück. |

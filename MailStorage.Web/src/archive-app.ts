@@ -77,6 +77,7 @@ export class ArchiveApp extends LitElement {
   private listRequest?: AbortController;
   private detailRequest?: AbortController;
   private composeRequest?: AbortController;
+  private events?: EventSource;
   private nextAttachmentId = 0;
   private emojiInput?: HTMLInputElement | HTMLTextAreaElement;
   private emojiStart = 0;
@@ -97,11 +98,14 @@ export class ArchiveApp extends LitElement {
     window.addEventListener("popstate", this.restoreSelection);
     void this.refreshFolders();
     void this.loadMessages();
+    this.connectEvents();
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener("popstate", this.restoreSelection);
+    this.events?.close();
+    this.events = undefined;
     window.clearTimeout(this.searchTimer);
     window.clearTimeout(this.noticeTimer);
     this.foldersRequest?.abort();
@@ -192,6 +196,18 @@ export class ArchiveApp extends LitElement {
       </dialog>
     `;
   }
+
+  private connectEvents() {
+    this.events?.close();
+    const events = new EventSource("/api/events");
+    events.addEventListener("messages-changed", this.messagesChanged);
+    this.events = events;
+  }
+
+  private readonly messagesChanged = () => {
+    void this.refreshFolders();
+    void this.loadMessages();
+  };
 
   private showNotice(message = "") {
     window.clearTimeout(this.noticeTimer);

@@ -9,7 +9,8 @@ internal sealed class EmailFetcher(
     Pop3Connection connection,
     ArchiveDatabase database,
     ArchiveAccountStore accounts,
-    ILogger<EmailFetcher> logger) : BackgroundService
+    ILogger<EmailFetcher> logger,
+    ArchiveChangeNotifier? notifier = null) : BackgroundService
 {
     private static readonly TimeSpan ScheduleCheckInterval = TimeSpan.FromSeconds(10);
     private readonly IOptions<EmailFetcherOptions> options = options;
@@ -134,6 +135,11 @@ internal sealed class EmailFetcher(
         }
 
         await client.DisconnectAsync(quit: true, cancellationToken);
+        if (savedCount > 0)
+        {
+            notifier?.NotifyMessagesChanged();
+        }
+
         return savedCount;
     }
 }

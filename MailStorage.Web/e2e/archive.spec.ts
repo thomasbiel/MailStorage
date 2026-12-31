@@ -436,6 +436,25 @@ test("starts in the inbox and omits the all-messages entry", async ({ page }) =>
   await expect(folder(page, "Inbox")).toHaveAttribute("aria-pressed", "true");
 });
 
+test("reloads messages when the server sends a messages-changed event", async ({ page }) => {
+  let events = 0;
+  await page.route("**/api/events", async route => {
+    events++;
+    await route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },
+      body: "retry: 60000\n\nevent: messages-changed\ndata: {}\n\n"
+    });
+  });
+  let messageRequests = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/messages") messageRequests++;
+  });
+  await page.goto("/");
+  await expect.poll(() => events).toBeGreaterThan(0);
+  await expect.poll(() => messageRequests).toBeGreaterThanOrEqual(2);
+});
+
 test("shows the recipient column in the sent folder", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("columnheader", { name: "Absender" })).toBeVisible();

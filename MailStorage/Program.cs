@@ -32,6 +32,7 @@ builder.Services.AddOptions<EmailSenderOptions>()
         "EmailSender requires TLS.")
     .ValidateOnStart();
 
+builder.Services.AddSingleton<ArchiveChangeNotifier>();
 builder.Services.AddHostedService<EmailFetcher>();
 builder.Services.AddHostedService<ArchiveAttachmentIndexer>();
 builder.Services.AddHostedService<ArchiveRetentionWorker>();
@@ -62,7 +63,8 @@ builder.Services.AddSingleton<IFileTypeIconProvider>(services => OperatingSystem
     : new UnavailableFileTypeIconProvider());
 builder.Services.AddSingleton(services => new SentMessageArchive(
     services.GetRequiredService<ArchiveDatabase>(),
-    services.GetRequiredService<ArchiveAccountStore>()));
+    services.GetRequiredService<ArchiveAccountStore>(),
+    services.GetRequiredService<ArchiveChangeNotifier>()));
 builder.Services.AddSingleton<ArchiveAccountStore>();
 builder.Services.AddSingleton<ArchiveAccountTester>();
 builder.Services.AddSingleton<ArchiveFolderStore>();
