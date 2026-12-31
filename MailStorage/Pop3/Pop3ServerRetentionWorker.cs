@@ -10,7 +10,8 @@ internal sealed class Pop3ServerRetentionWorker(
     ArchiveAccountStore accounts,
     ArchiveDatabase database,
     Pop3Connection connection,
-    ILogger<Pop3ServerRetentionWorker> logger) : BackgroundService
+    ILogger<Pop3ServerRetentionWorker> logger,
+    ArchiveChangeNotifier notifier) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     private readonly IOptions<EmailFetcherOptions> options = options;
@@ -18,6 +19,7 @@ internal sealed class Pop3ServerRetentionWorker(
     private readonly ArchiveDatabase database = database;
     private readonly Pop3Connection connection = connection;
     private readonly ILogger<Pop3ServerRetentionWorker> logger = logger;
+    private readonly ArchiveChangeNotifier notifier = notifier;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -93,6 +95,7 @@ internal sealed class Pop3ServerRetentionWorker(
         DateTimeOffset cutoff,
         CancellationToken cancellationToken)
     {
+        var archivedMessages = false;
         try
         {
             using var archiveConnection = this.database.OpenConnection();
@@ -107,11 +110,14 @@ internal sealed class Pop3ServerRetentionWorker(
                 var receivedAt = await ReadMessageDateAsync(client, index, cancellationToken);
                 if (receivedAt is null || receivedAt >= cutoff) continue;
 
-                await importer.ImportAsync(
+                if (await importer.ImportAsync(
                     client,
                     index,
                     uids?[index],
-                    cancellationToken);
+                    cancellationToken))
+                {
+                    archivedMessages = true;
+                }
 
                 await client.DeleteMessageAsync(index, cancellationToken);
                 markedCount++;
@@ -125,6 +131,11 @@ internal sealed class Pop3ServerRetentionWorker(
         }
         finally
         {
+            if (archivedMessages)
+            {
+                this.notifier.NotifyMessagesChanged();
+            }
+
             if (client.IsConnected)
             {
                 await client.DisconnectAsync(quit: false, CancellationToken.None);

@@ -41,7 +41,9 @@ public sealed class Pop3ServerRetentionWorkerTests
             supportsUids: true,
             supportsTop);
 
-        var (worker, database) = this.CreateWorker(listener);
+        var notifier = new ArchiveChangeNotifier();
+        using var subscription = notifier.Subscribe();
+        var (worker, database) = this.CreateWorker(listener, notifier: notifier);
         using (worker)
         {
             var exchange = fixture.ServeAsync(timeout.Token);
@@ -58,6 +60,8 @@ public sealed class Pop3ServerRetentionWorkerTests
                     Is.EquivalentTo(new[] { "Old arrival", "Old sent date" }));
                 Assert.That(messages.All(message => archive.GetOriginal(message.Id) is { Length: > 0 }), Is.True);
             }
+
+            await subscription.WaitForMessagesChangedAsync(timeout.Token);
         }
     }
 
@@ -103,7 +107,8 @@ public sealed class Pop3ServerRetentionWorkerTests
     private (Pop3ServerRetentionWorker Worker, ArchiveDatabase Database) CreateWorker(
         TcpListener listener,
         bool enabled = true,
-        int months = 3)
+        int months = 3,
+        ArchiveChangeNotifier? notifier = null)
     {
         var database = new ArchiveDatabase(Path.Combine(this.directory.FullName, "archive.sqlite"));
         var accounts = new ArchiveAccountStore(database);
@@ -125,7 +130,8 @@ public sealed class Pop3ServerRetentionWorkerTests
             accounts,
             database,
             new Pop3Connection(new FixturePop3CredentialStore()),
-            NullLogger<Pop3ServerRetentionWorker>.Instance), database);
+            NullLogger<Pop3ServerRetentionWorker>.Instance,
+            notifier ?? new ArchiveChangeNotifier()), database);
     }
 
     private static string Message(string subject, string? date = null, string? received = null)

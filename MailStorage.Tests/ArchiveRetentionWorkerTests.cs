@@ -72,7 +72,10 @@ public sealed class ArchiveRetentionWorkerTests
         InsertAttachment(connection, customOld);
         InsertPop3Uid(connection, customOld, "uid-old");
 
-        var worker = new ArchiveRetentionWorker(database, NullLogger<ArchiveRetentionWorker>.Instance);
+        var worker = new ArchiveRetentionWorker(
+            database,
+            NullLogger<ArchiveRetentionWorker>.Instance,
+            new ArchiveChangeNotifier());
         var deleted = worker.Purge(Now, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
@@ -118,7 +121,10 @@ public sealed class ArchiveRetentionWorkerTests
             transaction.Commit();
         }
 
-        var worker = new ArchiveRetentionWorker(database, NullLogger<ArchiveRetentionWorker>.Instance);
+        var worker = new ArchiveRetentionWorker(
+            database,
+            NullLogger<ArchiveRetentionWorker>.Instance,
+            new ArchiveChangeNotifier());
         Assert.That(worker.Purge(Now, CancellationToken.None), Is.EqualTo(300));
         Assert.That(ReadMessageIds(connection), Is.Empty);
 
@@ -164,7 +170,10 @@ public sealed class ArchiveRetentionWorkerTests
         }
 
         var pagesBefore = ReadPragmaValue(connection, "page_count");
-        var worker = new ArchiveRetentionWorker(database, NullLogger<ArchiveRetentionWorker>.Instance);
+        var worker = new ArchiveRetentionWorker(
+            database,
+            NullLogger<ArchiveRetentionWorker>.Instance,
+            new ArchiveChangeNotifier());
         Assert.That(worker.Purge(Now, CancellationToken.None), Is.EqualTo(150));
 
         using (Assert.EnterMultipleScope())
@@ -173,6 +182,25 @@ public sealed class ArchiveRetentionWorkerTests
             Assert.That(ReadPragmaValue(connection, "page_count"), Is.LessThan(pagesBefore));
             Assert.That(ReadPragmaValue(connection, "freelist_count"), Is.Zero);
         }
+    }
+
+    [Test]
+    public async Task Notifies_Subscribers_When_Expired_Messages_Are_Deleted()
+    {
+        var database = this.CreateArchive();
+        var trash = new ArchiveQueries(database).GetFolders().Single(folder => folder.Type == FolderType.Trash);
+        using var connection = database.OpenConnection();
+        InsertMessage(connection, "Alt im Papierkorb", trash.Id, Now.AddDays(-91));
+        var notifier = new ArchiveChangeNotifier();
+        using var subscription = notifier.Subscribe();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var worker = new ArchiveRetentionWorker(
+            database,
+            NullLogger<ArchiveRetentionWorker>.Instance,
+            notifier);
+
+        Assert.That(worker.Purge(Now, timeout.Token), Is.EqualTo(1));
+        await subscription.WaitForMessagesChangedAsync(timeout.Token);
     }
 
     [Test]

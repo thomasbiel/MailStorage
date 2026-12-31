@@ -4,13 +4,17 @@ using Microsoft.Data.Sqlite;
 
 namespace MailStorage;
 
-internal sealed class ArchiveRetentionWorker(ArchiveDatabase database, ILogger<ArchiveRetentionWorker> logger)
+internal sealed class ArchiveRetentionWorker(
+    ArchiveDatabase database,
+    ILogger<ArchiveRetentionWorker> logger,
+    ArchiveChangeNotifier notifier)
     : BackgroundService
 {
     private const int BatchSize = 256;
     private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     private readonly ArchiveDatabase database = database;
     private readonly ILogger<ArchiveRetentionWorker> logger = logger;
+    private readonly ArchiveChangeNotifier notifier = notifier;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -60,6 +64,7 @@ internal sealed class ArchiveRetentionWorker(ArchiveDatabase database, ILogger<A
 
         if (deleted > 0)
         {
+            this.notifier.NotifyMessagesChanged();
             cancellationToken.ThrowIfCancellationRequested();
             IncrementalVacuum(connection);
         }
