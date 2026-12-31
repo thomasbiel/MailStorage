@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FlagRule } from "./archive-api";
+import type { MailRule } from "./archive-api";
 import {
   defaultOperator,
   describeCondition,
@@ -11,13 +11,12 @@ import {
   ruleToInput
 } from "./rule-form";
 
-const rule: FlagRule = {
+const rule: MailRule = {
   id: 7,
   name: "Chef-Mails",
   accountId: 2,
-  targetFlagId: 3,
-  targetFlagName: "Haus",
-  targetTrash: false,
+  targetFolderId: 3,
+  targetFolderName: "Haus",
   markAsRead: false,
   isEnabled: true,
   conditions: [
@@ -33,8 +32,7 @@ describe("rule form", () => {
       id: 7,
       name: "Chef-Mails",
       accountId: 2,
-      targetFlagId: 3,
-      targetTrash: false,
+      targetFolderId: 3,
       markAsRead: false,
       isEnabled: true,
       conditions: rule.conditions
@@ -42,7 +40,7 @@ describe("rule form", () => {
     expect(draftToInput(draft)).toEqual({
       name: "Chef-Mails",
       accountId: 2,
-      targetFlagId: 3,
+      targetFolderId: 3,
       markAsRead: false,
       isEnabled: true,
       conditions: rule.conditions
@@ -52,17 +50,16 @@ describe("rule form", () => {
 
   it("requires an action before creating API input", () => {
     const draft = emptyRuleDraft();
-    expect(draft.targetFlagId).toBeNull();
+    expect(draft.targetFolderId).toBeNull();
     expect(draftToInput(draft)).toBeNull();
-    expect(draftToInput({ ...draft, targetFlagId: 4 })?.targetFlagId).toBe(4);
-    expect(draftToInput({ ...draft, markAsRead: true })).toMatchObject({ targetFlagId: null, markAsRead: true });
+    expect(draftToInput({ ...draft, targetFolderId: 4 })?.targetFolderId).toBe(4);
+    expect(draftToInput({ ...draft, markAsRead: true })).toMatchObject({ targetFolderId: null, markAsRead: true });
   });
 
-  it("round trips the trash target as an explicit action", () => {
-    const trashRule = { ...rule, targetFlagId: null, targetFlagName: "Papierkorb", targetTrash: true };
+  it("round trips the trash like any other target folder", () => {
+    const trashRule = { ...rule, targetFolderId: 9, targetFolderName: "Papierkorb" };
     const draft = ruleToDraft(trashRule);
-    expect(draft.targetTrash).toBe(true);
-    expect(draftToInput(draft)).toMatchObject({ targetFlagId: null, targetTrash: true });
+    expect(draftToInput(draft)).toMatchObject({ targetFolderId: 9 });
     expect(ruleToInput(trashRule)).toEqual(draftToInput(draft));
   });
 

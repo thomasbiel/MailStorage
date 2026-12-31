@@ -1,58 +1,92 @@
 import { LitElement, html, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, query, state } from "lit/decorators.js";
 import {
   archiveApi,
   type ArchiveAccount,
-  type ArchiveFlag,
+  type ArchiveFolder,
   type ArchiveMessageDetail,
   type ArchivePage,
   type ComposeDraft,
-  type FlagRule
+  type ComposeInput,
+  type ComposeMode,
+  type MailRule
 } from "./archive-api";
 import {
-  changeSort, INBOX_FLAG_NAME, MAX_SEARCH_LENGTH, readArchiveState, writeArchiveState, type ArchiveState, type SortColumn
+  changeSort, INBOX_SELECTION, MAX_SEARCH_LENGTH, readArchiveState, writeArchiveState, type ArchiveState, type SortColumn
 } from "./archive-state";
-import "./flag-list";
-import "./flag-manager";
+import "./folder-list";
+import "./folder-manager";
 import "./rule-manager";
+import "./account-manager";
 import "./attachment-list";
-import type { FlagChange } from "./flag-manager";
+import "./emoji-picker";
+import type { EmojiPicker } from "./emoji-picker";
+import type { FolderChange } from "./folder-manager";
 import { formatMailSize } from "./mail-size";
+import { DEFAULT_PAGE_SIZE, fitMessagePage } from "./mail-paging";
 import { splitMessageLinks } from "./message-links";
 import { formatMailDate, type ComposeRequest, type ReadChange } from "./message-list";
+import { readFileAsBase64, validateComposeFiles } from "./compose-files";
 import "./archive.css";
 
 const SEARCH_DELAY_MS = 220;
 const NOTICE_DURATION_MS = 5000;
 const numberFormat = new Intl.NumberFormat("de-DE");
 
+type ActiveComposition = { id: number; mode: ComposeMode } | { mode: "new" };
+
+interface PendingAttachment {
+  id: number;
+  name: string;
+  size: number;
+  contentBase64: string;
+}
+
 @customElement("mailstorage-app")
 export class ArchiveApp extends LitElement {
   @state() private accessor selection = readArchiveState(new URLSearchParams(location.search));
-  @state() private accessor flags: ArchiveFlag[] = [];
+  @state() private accessor folders: ArchiveFolder[] = [];
   @state() private accessor page: ArchivePage | undefined;
+  @state() private accessor pageSize = DEFAULT_PAGE_SIZE;
   @state() private accessor detail: ArchiveMessageDetail | undefined;
   @state() private accessor activeId: number | undefined;
   @state() private accessor error = "";
   @state() private accessor detailError = "";
   @state() private accessor notice = "";
-  @state() private accessor showFlags = false;
+  @state() private accessor showFolders = false;
   @state() private accessor movingToTrash = new Set<number>();
-  @state() private accessor managingFlags = false;
+  @state() private accessor managingFolders = false;
   @state() private accessor managingRules = false;
-  @state() private accessor rules: FlagRule[] = [];
+  @state() private accessor managingAccounts = false;
+  @state() private accessor ruleSourceId: number | undefined;
+  @state() private accessor rules: MailRule[] = [];
   @state() private accessor accounts: ArchiveAccount[] = [];
-  @state() private accessor savingFlagOrder = false;
-  @state() private accessor composition: ComposeRequest | undefined;
+  @state() private accessor savingFolderOrder = false;
+  @state() private accessor composition: ActiveComposition | undefined;
   @state() private accessor draft: ComposeDraft | undefined;
   @state() private accessor composeError = "";
   @state() private accessor sending = false;
-  private flagsRequest?: AbortController;
+  @state() private accessor pendingAttachments: PendingAttachment[] = [];
+  @state() private accessor draggingAttachments = false;
+  @state() private accessor confirmingComposeCancel = false;
+  @state() private accessor showCc = false;
+  @state() private accessor showBcc = false;
+  @query(".compose-cancel-dialog") private accessor composeCancelDialog!: HTMLDialogElement;
+  @query("mail-emoji-picker") private accessor emojiPicker!: EmojiPicker;
+  private foldersRequest?: AbortController;
   private listRequest?: AbortController;
   private detailRequest?: AbortController;
   private composeRequest?: AbortController;
+  private nextAttachmentId = 0;
+  private emojiInput?: HTMLInputElement | HTMLTextAreaElement;
+  private emojiStart = 0;
+  private emojiEnd = 0;
   private searchTimer?: number;
   private noticeTimer?: number;
+  private movingMessages = false;
+  private listCard: HTMLElement | null = null;
+  private fitFrame?: number;
+  private readonly listResize = new ResizeObserver(() => this.schedulePageFit());
 
   protected override createRenderRoot() {
     return this;
@@ -61,7 +95,7 @@ export class ArchiveApp extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
     window.addEventListener("popstate", this.restoreSelection);
-    void this.refreshFlags();
+    void this.refreshFolders();
     void this.loadMessages();
   }
 
@@ -70,10 +104,28 @@ export class ArchiveApp extends LitElement {
     window.removeEventListener("popstate", this.restoreSelection);
     window.clearTimeout(this.searchTimer);
     window.clearTimeout(this.noticeTimer);
-    this.flagsRequest?.abort();
+    this.foldersRequest?.abort();
     this.listRequest?.abort();
     this.detailRequest?.abort();
     this.composeRequest?.abort();
+    this.listResize.disconnect();
+    this.listCard = null;
+    if (this.fitFrame !== undefined) cancelAnimationFrame(this.fitFrame);
+    this.fitFrame = undefined;
+  }
+
+  protected override updated() {
+    const card = this.querySelector<HTMLElement>(".list-card");
+    if (card !== this.listCard) {
+      this.listResize.disconnect();
+      this.listCard = card;
+      if (card) {
+        this.listResize.observe(card);
+        const header = card.querySelector("thead");
+        if (header) this.listResize.observe(header);
+      }
+    }
+    if (card) this.schedulePageFit();
   }
 
   protected override render() {
@@ -82,38 +134,62 @@ export class ArchiveApp extends LitElement {
         <a class="brand" href="/" aria-label="MailStorage Startseite">
           <span class="brand-icon" aria-hidden="true"></span>MailStorage
         </a>
-        <form class="search-form" role="search" @submit=${this.submitSearch}>
-          <label class="sr-only" for="archive-search">Archiv durchsuchen</label>
-          <span class="search-icon" aria-hidden="true"></span>
-          <input id="archive-search" type="search" maxlength=${MAX_SEARCH_LENGTH}
-            placeholder="Text in Mails suchen" .value=${this.selection.search} @input=${this.changeSearch}>
-        </form>
+        <div class="app-bar-tools">
+          <form class="search-form" role="search" @submit=${this.submitSearch}>
+            <label class="sr-only" for="archive-search">Archiv durchsuchen</label>
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="archive-search" type="search" maxlength=${MAX_SEARCH_LENGTH}
+              placeholder="Text in Mails suchen" .value=${this.selection.search} @input=${this.changeSearch}>
+          </form>
+          <button type="button" class="secondary-button new-mail-button" @click=${this.openNewCompose}>
+            Neue E-Mail schreiben
+          </button>
+        </div>
       </header>
       <div class="workspace">
-        <aside id="archive-flags" class="sidebar ${this.showFlags ? "sidebar-open" : ""}">
-          <mail-flag-list .flags=${this.flags} .selected=${this.selection.flag}
-            .trashSelected=${this.selection.trash} .managing=${this.managingFlags}
-            .managingRules=${this.managingRules} .savingOrder=${this.savingFlagOrder}
-            @flag-select=${this.selectFlag} @trash-select=${this.selectTrash}
-            @flag-drop=${this.dropFlag} @trash-drop=${this.dropInTrash}
-            @flag-manage=${this.openFlagManager} @rule-manage=${this.openRuleManager}
-            @flag-order=${this.saveFlagOrder}>
-          </mail-flag-list>
+        <aside id="archive-folders" class="sidebar ${this.showFolders ? "sidebar-open" : ""}">
+          <mail-folder-list .folders=${this.folders} .selectedId=${this.selectedFolder?.id}
+            .managing=${this.managingFolders}
+            .managingRules=${this.managingRules} .managingAccounts=${this.managingAccounts}
+            .savingOrder=${this.savingFolderOrder}
+            @folder-select=${this.selectFolder}
+            @folder-drop=${this.dropFolder}
+            @folder-manage=${this.openFolderManager} @rule-manage=${() => this.openRuleManager()}
+            @account-manage=${this.openAccountManager}
+            @folder-order=${this.saveFolderOrder}>
+          </mail-folder-list>
         </aside>
-        <main class="content ${this.activeId === undefined && !this.managingFlags && !this.managingRules
-          && !this.composition ? "list-content" : ""}"
-          aria-label=${this.managingFlags ? "Flag-Verwaltung" : this.managingRules ? "Regel-Verwaltung" : "Nachrichten"}>
+        <main class="content ${this.activeId === undefined && !this.managingFolders && !this.managingRules
+          && !this.managingAccounts && !this.composition ? "list-content" : ""}"
+          aria-label=${this.managingFolders ? "Ordnerverwaltung"
+            : this.managingRules ? "Regel-Verwaltung"
+              : this.managingAccounts ? "Kontenverwaltung" : "Nachrichten"}>
           <div class="list-toolbar">
-            <button class="flags-toggle secondary-button" aria-controls="archive-flags"
-              aria-expanded=${this.showFlags} @click=${() => { this.showFlags = !this.showFlags; }}>Flags</button>
+            <button class="folders-toggle secondary-button" aria-controls="archive-folders"
+              aria-expanded=${this.showFolders} aria-label="Ordner anzeigen"
+              @click=${() => { this.showFolders = !this.showFolders; }}>Ordner</button>
           </div>
-          ${this.managingFlags ? this.renderFlagManager()
+          ${this.managingFolders ? this.renderFolderManager()
             : this.managingRules ? this.renderRuleManager()
-              : this.composition ? this.renderCompose()
-                : this.activeId === undefined ? this.renderList() : this.renderDetail()}
+              : this.managingAccounts ? this.renderAccountManager()
+                : this.composition ? this.renderCompose()
+                  : this.activeId === undefined ? this.renderList() : this.renderDetail()}
         </main>
       </div>
       ${this.notice ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
+      <dialog class="compose-cancel-dialog" aria-labelledby="compose-cancel-title"
+        @close=${this.onComposeCancelDialogClose}>
+        ${this.confirmingComposeCancel ? html`
+          <h2 id="compose-cancel-title">Entwurf verwerfen?</h2>
+          <p>Änderungen am Entwurf gehen verloren.</p>
+          <div class="detail-actions">
+            <button type="button" class="secondary-button delete-button"
+              @click=${this.confirmCancelCompose}>Verwerfen</button>
+            <button type="button" class="secondary-button cancel-dismiss"
+              @click=${this.dismissCancelCompose}>Weiter bearbeiten</button>
+          </div>
+        ` : nothing}
+      </dialog>
     `;
   }
 
@@ -125,10 +201,10 @@ export class ArchiveApp extends LitElement {
       : undefined;
   }
 
-  private renderFlagManager() {
+  private renderFolderManager() {
     return html`
       <section class="detail-card">
-        <mail-flag-manager .flags=${this.flags} @flags-change=${this.flagsChanged}></mail-flag-manager>
+        <mail-folder-manager .folders=${this.folders} @folders-change=${this.foldersChanged}></mail-folder-manager>
       </section>
     `;
   }
@@ -136,8 +212,18 @@ export class ArchiveApp extends LitElement {
   private renderRuleManager() {
     return html`
       <section class="detail-card">
-        <mail-rule-manager .rules=${this.rules} .flags=${this.flags} .accounts=${this.accounts}
+        <mail-rule-manager .rules=${this.rules} .folders=${this.folders} .accounts=${this.accounts}
+          .sourceMessageId=${this.ruleSourceId} @rule-source-clear=${this.clearRuleSource}
           @rules-change=${this.rulesChanged} @rule-executed=${this.ruleExecuted}></mail-rule-manager>
+      </section>
+    `;
+  }
+
+  private renderAccountManager() {
+    return html`
+      <section class="detail-card">
+        <mail-account-manager .accounts=${this.accounts}
+          @accounts-change=${this.accountsChanged}></mail-account-manager>
       </section>
     `;
   }
@@ -150,7 +236,7 @@ export class ArchiveApp extends LitElement {
       return html`<p class="empty-state" role="status">Nachrichten werden geladen …</p>`;
     }
     if (this.page.total === 0) {
-      return html`<p class="empty-state">${this.selection.trash && !this.selection.search.trim()
+      return html`<p class="empty-state">${this.selectedFolder?.type === "trash" && !this.selection.search.trim()
         ? "Der Papierkorb ist leer."
         : "Keine passenden Nachrichten gefunden."}</p>`;
     }
@@ -158,21 +244,23 @@ export class ArchiveApp extends LitElement {
     const page = this.page;
     const offset = this.selection.offset;
     return html`
-      <section class="list-card" style=${`--mail-page-size: ${page.pageSize}`}>
-        <mail-message-list .messages=${page.messages} .sort=${this.selection.sort}
-          .direction=${this.selection.direction} .canDrag=${!this.selection.trash}
+      <section class="list-card">
+        <mail-message-list .messages=${page.messages.slice(0, this.pageSize)} .sort=${this.selection.sort}
+          .direction=${this.selection.direction}
+          .senderLabel=${this.selectedFolder?.type === "sent" ? "Empfänger" : "Absender"}
           @message-sort=${this.selectSort} @message-open=${this.openMessage}
-          @message-read=${this.changeRead} @message-compose=${this.openCompose}>
+          @message-read=${this.changeRead} @message-compose=${this.openCompose}
+          @message-create-rule=${(event: CustomEvent<number>) => this.openRuleManager(event.detail)}>
         </mail-message-list>
-        ${page.total > page.pageSize ? html`
+        ${page.total > this.pageSize || offset > 0 ? html`
           <div class="pagination" aria-label="Ergebnisseiten">
-            <span>${numberFormat.format(offset + 1)}–${numberFormat.format(offset + page.messages.length)}
+            <span>${numberFormat.format(offset + 1)}–${numberFormat.format(offset + Math.min(page.messages.length, this.pageSize))}
               von ${numberFormat.format(page.total)}</span>
             <div class="pagination-buttons">
               <button class="secondary-button" ?disabled=${offset === 0}
-                @click=${() => this.changePage(-page.pageSize)}>Zurück</button>
-              <button class="secondary-button" ?disabled=${offset + page.pageSize >= page.total}
-                @click=${() => this.changePage(page.pageSize)}>Weiter</button>
+                @click=${() => this.changePage(-this.pageSize)}>Zurück</button>
+              <button class="secondary-button" ?disabled=${offset + this.pageSize >= page.total}
+                @click=${() => this.changePage(this.pageSize)}>Weiter</button>
             </div>
           </div>
         ` : nothing}
@@ -180,45 +268,177 @@ export class ArchiveApp extends LitElement {
     `;
   }
 
+  private schedulePageFit() {
+    if (this.fitFrame !== undefined) return;
+
+    this.fitFrame = requestAnimationFrame(() => {
+      this.fitFrame = undefined;
+      this.fitPage();
+    });
+  }
+
+  private fitPage() {
+    const card = this.listCard;
+    const header = card?.querySelector("thead");
+    if (!card || !header || !this.page) return;
+
+    const style = getComputedStyle(card);
+    const rowHeight = parseFloat(style.getPropertyValue("--mail-row-height"));
+    const paginationHeight = parseFloat(style.getPropertyValue("--mail-pagination-height"));
+    const availableHeight = card.getBoundingClientRect().height - header.getBoundingClientRect().height
+      - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+    const pageSize = fitMessagePage(availableHeight, rowHeight, paginationHeight, this.page.total);
+    if (this.pageSize === pageSize) return;
+
+    this.pageSize = pageSize;
+    const offset = Math.floor(this.selection.offset / pageSize) * pageSize;
+    if (offset !== this.selection.offset) {
+      this.changeSelection({ ...this.selection, offset });
+    } else {
+      void this.loadMessages();
+    }
+  }
+
   private renderCompose() {
     const draft = this.draft;
+    const title = this.composition?.mode === "new"
+      ? "Neue E-Mail"
+      : this.composition?.mode === "reply" ? "Antworten" : "Weiterleiten";
     return html`
       <section class="detail-card">
         <button type="button" class="secondary-button detail-back" ?disabled=${this.sending}
           @click=${this.closeCompose}>← Zur Nachrichtenliste</button>
-        <h2>${this.composition?.mode === "reply" ? "Antworten" : "Weiterleiten"}</h2>
+        <h2>${title}</h2>
         ${this.composeError ? html`<p role="alert">${this.composeError}</p>` : nothing}
         ${draft ? html`
           <form class="compose-form" @submit=${this.sendCompose}>
             <label for="compose-to">An</label>
-            <input id="compose-to" name="to" .value=${draft.to} required ?disabled=${this.sending}>
+            <input id="compose-to" name="to" .value=${draft.to ?? ""} required ?disabled=${this.sending}>
+            <div class="compose-address-actions">
+              ${!this.showCc ? html`
+                <button type="button" class="secondary-button compose-add-address" ?disabled=${this.sending}
+                  @click=${this.addCcField}>Cc hinzufügen</button>
+              ` : nothing}
+              ${!this.showBcc ? html`
+                <button type="button" class="secondary-button compose-add-address" ?disabled=${this.sending}
+                  @click=${this.addBccField}>Bcc hinzufügen</button>
+              ` : nothing}
+              ${this.showCc ? html`
+                <button type="button" class="secondary-button delete-button compose-add-address" ?disabled=${this.sending}
+                  @click=${this.removeCcField}>Cc entfernen</button>
+              ` : nothing}
+              ${this.showBcc ? html`
+                <button type="button" class="secondary-button delete-button compose-add-address" ?disabled=${this.sending}
+                  @click=${this.removeBccField}>Bcc entfernen</button>
+              ` : nothing}
+            </div>
+            ${this.showCc ? html`
+              <label for="compose-cc">Cc</label>
+              <input id="compose-cc" name="cc" .value=${draft.cc ?? ""} ?disabled=${this.sending}>
+            ` : nothing}
+            ${this.showBcc ? html`
+              <label for="compose-bcc">Bcc</label>
+              <input id="compose-bcc" name="bcc" .value=${draft.bcc ?? ""} ?disabled=${this.sending}>
+            ` : nothing}
             <label for="compose-subject">Betreff</label>
-            <input id="compose-subject" name="subject" .value=${draft.subject} ?disabled=${this.sending}>
+            <input id="compose-subject" name="subject" .value=${draft.subject} ?disabled=${this.sending}
+              @focus=${this.rememberEmojiTarget} @blur=${this.rememberEmojiTarget} @click=${this.rememberEmojiTarget}
+              @keyup=${this.rememberEmojiTarget} @select=${this.rememberEmojiTarget} @input=${this.rememberEmojiTarget}>
+            <div class="compose-emoji-toolbar">
+              <button type="button" class="secondary-button" aria-label="Emoji auswählen"
+                ?disabled=${this.sending} @click=${this.openEmojiPicker}>😊 Emoji</button>
+            </div>
             <label for="compose-body">Nachricht</label>
-            <textarea id="compose-body" name="body" rows="12" .value=${draft.body} ?disabled=${this.sending}></textarea>
-            ${draft.attachments.length ? html`<p>Anhänge: ${draft.attachments.map(file => file.name).join(", ")}</p>` : nothing}
+            <textarea id="compose-body" name="body" rows="12" .value=${draft.body} ?disabled=${this.sending}
+              @focus=${this.rememberEmojiTarget} @blur=${this.rememberEmojiTarget} @click=${this.rememberEmojiTarget}
+              @keyup=${this.rememberEmojiTarget} @select=${this.rememberEmojiTarget} @input=${this.rememberEmojiTarget}></textarea>
+            ${this.renderComposeAttachments(draft)}
             ${!draft.canSend ? html`<p>Der Mailversand ist noch nicht eingerichtet.</p>` : nothing}
             <div class="detail-actions">
               <button type="submit" class="secondary-button" ?disabled=${this.sending || !draft.canSend}>Senden</button>
+              <button type="button" class="secondary-button" ?disabled=${this.sending}
+                @click=${this.requestCancelCompose}>Abbrechen</button>
             </div>
           </form>
+          <mail-emoji-picker @emoji-select=${this.insertEmoji}></mail-emoji-picker>
         ` : !this.composeError ? html`<p role="status">Entwurf wird vorbereitet …</p>` : nothing}
       </section>
     `;
   }
 
-  private async openCompose(event: CustomEvent<ComposeRequest>) {
+  private renderComposeAttachments(draft: ComposeDraft) {
+    return html`
+      <section class="compose-attachments ${this.draggingAttachments ? "drag-over" : ""}" aria-label="Anhänge"
+        @dragover=${this.dragOverComposeAttachments} @dragleave=${this.leaveComposeAttachments}
+        @drop=${this.dropComposeAttachments}>
+        <div class="compose-dropzone">
+          <span>Anhänge hierher ziehen</span>
+          <label class="secondary-button compose-file-label">
+            Dateien auswählen
+            <input type="file" multiple aria-label="Dateien als Anhang auswählen" ?disabled=${this.sending}
+              @change=${this.selectComposeFiles}>
+          </label>
+        </div>
+        ${draft.attachments.length || this.pendingAttachments.length ? html`
+          <ul class="compose-attachment-list">
+            ${draft.attachments.map(file => html`
+              <li class="compose-attachment">
+                <span class="compose-attachment-name">${file.name}</span>
+                <span class="compose-attachment-meta">aus Original</span>
+              </li>
+            `)}
+            ${this.pendingAttachments.map(file => html`
+              <li class="compose-attachment">
+                <span class="compose-attachment-name">${file.name}</span>
+                <span class="compose-attachment-meta">${formatMailSize(file.size)}</span>
+                <button type="button" class="secondary-button delete-button" ?disabled=${this.sending}
+                  aria-label=${`Anhang ${file.name} entfernen`}
+                  @click=${() => this.removePendingAttachment(file.id)}>Entfernen</button>
+              </li>
+            `)}
+          </ul>
+        ` : nothing}
+      </section>
+    `;
+  }
+
+  private openCompose(event: CustomEvent<ComposeRequest>) {
+    void this.composeFromMessage(event.detail.id, event.detail.mode);
+  }
+
+  private async composeFromMessage(id: number, mode: ComposeMode) {
     this.closeCompose();
     this.showNotice();
-    const composition = event.detail;
+    await this.startCompose({ id, mode });
+  }
+
+  private async openNewCompose() {
+    this.closeCompose();
+    this.showNotice();
+    this.showFolders = false;
+    this.managingFolders = false;
+    this.managingRules = false;
+    this.closeDetail();
+    await this.startCompose({ mode: "new" });
+  }
+
+  private async startCompose(composition: ActiveComposition) {
     this.composition = composition;
     const request = new AbortController();
     this.composeRequest = request;
     try {
-      const draft = await archiveApi.composeDraft(composition.id, composition.mode, request.signal);
+      const draft = composition.mode === "new"
+        ? await archiveApi.composeNewDraft(request.signal)
+        : await archiveApi.composeDraft(composition.id, composition.mode, request.signal);
       if (request.signal.aborted) return;
 
       this.draft = draft;
+      this.pendingAttachments = [];
+      this.showCc = Boolean(draft.cc?.trim());
+      this.showBcc = Boolean(draft.bcc?.trim());
+      this.emojiInput = undefined;
+      this.emojiStart = 0;
+      this.emojiEnd = 0;
       await this.updateComplete;
       if (!request.signal.aborted) {
         const field = draft.to ? "#compose-body" : "#compose-to";
@@ -236,6 +456,162 @@ export class ArchiveApp extends LitElement {
     this.composition = undefined;
     this.draft = undefined;
     this.composeError = "";
+    this.pendingAttachments = [];
+    this.draggingAttachments = false;
+    this.showCc = false;
+    this.showBcc = false;
+    this.emojiInput = undefined;
+    this.emojiStart = 0;
+    this.emojiEnd = 0;
+    this.emojiPicker?.close();
+    this.closeComposeCancelDialog();
+  }
+
+  private rememberEmojiTarget(event: Event) {
+    const input = event.currentTarget as HTMLInputElement | HTMLTextAreaElement;
+    this.emojiInput = input;
+    this.emojiStart = input.selectionStart ?? input.value.length;
+    this.emojiEnd = input.selectionEnd ?? this.emojiStart;
+  }
+
+  private openEmojiPicker(event: MouseEvent) {
+    const fallback = this.querySelector<HTMLTextAreaElement>("#compose-body");
+    const input = this.emojiInput?.isConnected ? this.emojiInput : fallback;
+    if (input) {
+      this.emojiInput = input;
+      if (document.activeElement === input) {
+        this.emojiStart = input.selectionStart ?? input.value.length;
+        this.emojiEnd = input.selectionEnd ?? this.emojiStart;
+      }
+    }
+
+    this.emojiPicker.open(event.currentTarget as HTMLElement);
+  }
+
+  private insertEmoji(event: CustomEvent<string>) {
+    const input = this.emojiInput?.isConnected
+      ? this.emojiInput
+      : this.querySelector<HTMLTextAreaElement>("#compose-body");
+    if (!input) return;
+
+    const value = input.value;
+    const start = Math.max(0, Math.min(this.emojiStart, value.length));
+    const end = Math.max(start, Math.min(this.emojiEnd, value.length));
+    input.value = value.slice(0, start) + event.detail + value.slice(end);
+    const caret = start + event.detail.length;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    this.emojiInput = input;
+    this.emojiStart = caret;
+    this.emojiEnd = caret;
+  }
+
+  private async addCcField() {
+    this.showCc = true;
+    await this.updateComplete;
+    this.querySelector<HTMLInputElement>("#compose-cc")?.focus();
+  }
+
+  private async addBccField() {
+    this.showBcc = true;
+    await this.updateComplete;
+    this.querySelector<HTMLInputElement>("#compose-bcc")?.focus();
+  }
+
+  private removeCcField() {
+    this.showCc = false;
+  }
+
+  private removeBccField() {
+    this.showBcc = false;
+  }
+
+  private dragOverComposeAttachments(event: DragEvent) {
+    if (!event.dataTransfer?.types.includes("Files") || this.sending) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    this.draggingAttachments = true;
+  }
+
+  private leaveComposeAttachments(event: DragEvent) {
+    const zone = event.currentTarget as HTMLElement;
+    if (!(event.relatedTarget instanceof Node) || !zone.contains(event.relatedTarget)) {
+      this.draggingAttachments = false;
+    }
+  }
+
+  private dropComposeAttachments(event: DragEvent) {
+    if (!event.dataTransfer?.files.length || this.sending) return;
+    event.preventDefault();
+    this.draggingAttachments = false;
+    void this.addComposeFiles(event.dataTransfer.files);
+  }
+
+  private selectComposeFiles(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    if (input.files?.length) void this.addComposeFiles(input.files);
+    input.value = "";
+  }
+
+  private async addComposeFiles(files: FileList | readonly File[]) {
+    if (this.sending) return;
+    const list = Array.from(files);
+    const existingBytes = this.pendingAttachments.reduce((sum, file) => sum + file.size, 0);
+    const validationError = validateComposeFiles(list, this.pendingAttachments.length, existingBytes);
+    if (validationError) {
+      this.composeError = validationError;
+      return;
+    }
+
+    this.composeError = "";
+    try {
+      const additions: PendingAttachment[] = [];
+      for (const file of list) {
+        additions.push({
+          id: ++this.nextAttachmentId,
+          name: file.name,
+          size: file.size,
+          contentBase64: await readFileAsBase64(file)
+        });
+      }
+
+      this.pendingAttachments = [...this.pendingAttachments, ...additions];
+    } catch (error) {
+      this.composeError = error instanceof Error ? error.message : "Die Anhänge konnten nicht hinzugefügt werden.";
+    }
+  }
+
+  private removePendingAttachment(id: number) {
+    this.pendingAttachments = this.pendingAttachments.filter(file => file.id !== id);
+  }
+
+  private async requestCancelCompose() {
+    if (!this.composition || this.sending) return;
+    this.confirmingComposeCancel = true;
+    await this.updateComplete;
+    if (!this.composeCancelDialog.open) this.composeCancelDialog.showModal();
+    this.querySelector<HTMLButtonElement>(".compose-cancel-dialog .cancel-dismiss")?.focus();
+  }
+
+  private confirmCancelCompose() {
+    this.closeComposeCancelDialog();
+    this.closeCompose();
+  }
+
+  private dismissCancelCompose() {
+    this.closeComposeCancelDialog();
+  }
+
+  private closeComposeCancelDialog() {
+    if (this.composeCancelDialog?.open) {
+      this.composeCancelDialog.close();
+    } else {
+      this.confirmingComposeCancel = false;
+    }
+  }
+
+  private onComposeCancelDialogClose() {
+    this.confirmingComposeCancel = false;
   }
 
   private async sendCompose(event: SubmitEvent) {
@@ -244,16 +620,29 @@ export class ArchiveApp extends LitElement {
     if (!composition || this.sending || !this.draft?.canSend) return;
 
     const fields = new FormData(event.currentTarget as HTMLFormElement);
+    const input: ComposeInput = {
+      to: String(fields.get("to") ?? ""),
+      cc: String(fields.get("cc") ?? ""),
+      bcc: String(fields.get("bcc") ?? ""),
+      subject: String(fields.get("subject") ?? ""),
+      body: String(fields.get("body") ?? ""),
+      attachments: this.pendingAttachments.map(file => ({
+        name: file.name,
+        contentBase64: file.contentBase64
+      }))
+    };
     this.sending = true;
     this.composeError = "";
     try {
-      await archiveApi.sendMessage(composition.id, composition.mode, {
-        to: String(fields.get("to") ?? ""),
-        subject: String(fields.get("subject") ?? ""),
-        body: String(fields.get("body") ?? "")
-      });
+      if (composition.mode === "new") {
+        await archiveApi.sendNewMessage(input);
+      } else {
+        await archiveApi.sendMessage(composition.id, composition.mode, input);
+      }
       if (this.composition === composition) this.closeCompose();
       this.showNotice("Mail gesendet.");
+      void this.refreshFolders();
+      void this.loadMessages();
     } catch (error) {
       const text = error instanceof Error ? error.message : "Die Mail konnte nicht gesendet werden.";
       if (this.composition === composition) this.composeError = text;
@@ -278,20 +667,24 @@ export class ArchiveApp extends LitElement {
             <dt>Empfänger</dt><dd>${detail.recipients || "–"}</dd>
             <dt>Eingangsdatum</dt><dd>${formatMailDate(detail.message.receivedAt)}</dd>
             <dt>Größe</dt><dd title=${size == null ? nothing : `${size} B`}>${formatMailSize(size)}</dd>
-            <dt>Flags</dt><dd>${detail.flags.join(", ") || "–"}</dd>
+            <dt>Ordner</dt><dd>${detail.folder}</dd>
           </dl>
           <div class="detail-actions">
+            <button type="button" class="secondary-button"
+              @click=${() => this.composeFromMessage(detail.message.id, "reply")}>Antworten</button>
+            <button type="button" class="secondary-button"
+              @click=${() => this.composeFromMessage(detail.message.id, "forward")}>Weiterleiten</button>
             <a class="secondary-button" href=${`/api/messages/${detail.message.id}/eml`}>Original als .eml laden</a>
-            ${detail.isTrashed ? nothing : html`
-              <label>
-                <span class="sr-only">Flag hinzufügen</span>
-                <select aria-label="Flag hinzufügen" @change=${this.assignFromSelect}>
-                  <option value="">Flag hinzufügen</option>
-                  ${this.flags.filter(flag => !flag.isTrash).map(flag => html`
-                    <option value=${flag.name} ?disabled=${detail.flags.includes(flag.name)}>${flag.name}</option>
+            <label>
+                <span class="sr-only">In Ordner verschieben</span>
+                <select aria-label="In Ordner verschieben" @change=${this.moveFromSelect}>
+                  <option value="">In Ordner verschieben</option>
+                  ${this.folders.filter(folder => folder.type !== "trash" && folder.id !== detail.folderId).map(folder => html`
+                    <option value=${folder.id}>${folder.name}</option>
                   `)}
                 </select>
-              </label>
+            </label>
+            ${detail.folderType === "trash" ? nothing : html`
               <button class="secondary-button delete-button" title="In den Papierkorb verschieben"
                 ?disabled=${this.movingToTrash.has(detail.message.id)}
                 @click=${() => this.moveToTrash(detail.message.id)}>Löschen</button>
@@ -334,34 +727,34 @@ export class ArchiveApp extends LitElement {
       : part.text);
   }
 
-  private async refreshFlags() {
-    this.flagsRequest?.abort();
+  private async refreshFolders() {
+    this.foldersRequest?.abort();
     const request = new AbortController();
-    this.flagsRequest = request;
+    this.foldersRequest = request;
     try {
-      const flags = await archiveApi.flags(request.signal);
+      const folders = await archiveApi.folders(request.signal);
       if (!request.signal.aborted) {
-        this.flags = flags;
+        this.folders = folders;
       }
     } catch {
       if (!request.signal.aborted) {
-        this.showNotice("Die Flags konnten nicht geladen werden.");
+        this.showNotice("Die Ordner konnten nicht geladen werden.");
       }
     }
   }
 
-  private async saveFlagOrder(event: CustomEvent<number[]>) {
-    if (this.savingFlagOrder) return;
+  private async saveFolderOrder(event: CustomEvent<number[]>) {
+    if (this.savingFolderOrder) return;
 
-    this.savingFlagOrder = true;
+    this.savingFolderOrder = true;
     this.showNotice();
     try {
-      await archiveApi.saveFlagOrder(event.detail);
+      await archiveApi.saveFolderOrder(event.detail);
     } catch (error) {
       this.showNotice(error instanceof Error ? error.message : "Die Reihenfolge konnte nicht gespeichert werden.");
     } finally {
-      await this.refreshFlags();
-      this.savingFlagOrder = false;
+      await this.refreshFolders();
+      this.savingFolderOrder = false;
     }
   }
 
@@ -371,7 +764,7 @@ export class ArchiveApp extends LitElement {
     this.listRequest = request;
     this.error = "";
     try {
-      const page = await archiveApi.messages(this.selection, request.signal);
+      const page = await archiveApi.messages(this.selection, this.pageSize, request.signal);
       if (!request.signal.aborted) {
         if (this.selection.offset > 0 && this.selection.offset >= page.total) {
           const offset = page.total === 0 ? 0 : Math.floor((page.total - 1) / page.pageSize) * page.pageSize;
@@ -401,7 +794,7 @@ export class ArchiveApp extends LitElement {
       if (!request.signal.aborted) {
         this.detail = detail;
         if (!detail.message.isRead) {
-          void this.setRead(id, true);
+          void this.setRead([id], true);
         }
       }
     } catch {
@@ -433,37 +826,78 @@ export class ArchiveApp extends LitElement {
     this.changeSelection(readArchiveState(new URLSearchParams(location.search)));
   };
 
-  private selectFlag(event: CustomEvent<string>) {
-    this.showFlags = false;
-    this.managingFlags = false;
-    this.managingRules = false;
-    this.changeSelection({ ...this.selection, flag: event.detail, trash: false, offset: 0 });
+  private get selectedFolder() {
+    const selection = this.selection.folder;
+    return this.folders.find(folder => {
+      if ("id" in selection) return folder.id === selection.id;
+      if ("systemType" in selection) return folder.type === selection.systemType;
+      return folder.name.toLowerCase() === selection.legacyName.toLowerCase();
+    });
   }
 
-  private selectTrash() {
-    this.showFlags = false;
-    this.managingFlags = false;
+  private selectFolder(event: CustomEvent<number>) {
+    this.showFolders = false;
+    this.managingFolders = false;
     this.managingRules = false;
-    this.changeSelection({ ...this.selection, flag: "", trash: true, offset: 0 });
+    this.managingAccounts = false;
+    this.changeSelection({ ...this.selection, folder: { id: event.detail }, offset: 0 });
   }
 
-  private openFlagManager() {
-    this.showFlags = false;
+  private openFolderManager() {
+    this.showFolders = false;
     this.managingRules = false;
+    this.managingAccounts = false;
     this.showNotice();
     this.closeDetail();
     this.closeCompose();
-    this.managingFlags = true;
+    this.managingFolders = true;
+    void this.refreshFolders();
   }
 
-  private openRuleManager() {
-    this.showFlags = false;
-    this.managingFlags = false;
+  private openRuleManager(sourceMessageId?: number) {
+    this.showFolders = false;
+    this.managingFolders = false;
+    this.managingAccounts = false;
     this.showNotice();
     this.closeDetail();
     this.closeCompose();
+    this.ruleSourceId = sourceMessageId;
     this.managingRules = true;
     void this.loadRules();
+  }
+
+  private openAccountManager() {
+    this.showFolders = false;
+    this.managingFolders = false;
+    this.managingRules = false;
+    this.showNotice();
+    this.closeDetail();
+    this.closeCompose();
+    this.managingAccounts = true;
+    void this.loadAccounts();
+  }
+
+  private async loadAccounts() {
+    try {
+      const accounts = await archiveApi.accounts();
+      if (this.managingAccounts || this.managingRules) {
+        this.accounts = accounts;
+      }
+    } catch {
+      if (this.managingAccounts) {
+        this.showNotice("Die Konten konnten nicht geladen werden.");
+      }
+    }
+  }
+
+  private accountsChanged() {
+    void this.loadAccounts();
+    void this.refreshFolders();
+    void this.loadMessages();
+  }
+
+  private clearRuleSource() {
+    this.ruleSourceId = undefined;
   }
 
   private rulesChanged() {
@@ -475,7 +909,7 @@ export class ArchiveApp extends LitElement {
     const result = count === 0 ? "Keine Mail geändert."
       : count === 1 ? "1 Mail geändert." : `${numberFormat.format(count)} Mails geändert.`;
     this.showNotice(`Regel ausgeführt. ${result}`);
-    void this.refreshFlags();
+    void this.refreshFolders();
     void this.loadMessages();
   }
 
@@ -493,14 +927,14 @@ export class ArchiveApp extends LitElement {
     }
   }
 
-  private flagsChanged(event: CustomEvent<FlagChange>) {
-    const { previous, name, trash = false } = event.detail;
-    if (previous && this.selection.flag === previous) {
-      this.changeSelection({ ...this.selection, flag: trash ? "" : name ?? INBOX_FLAG_NAME, trash, offset: 0 });
+  private foldersChanged(event: CustomEvent<FolderChange>) {
+    const { removedId, targetId } = event.detail;
+    if (removedId !== undefined && this.selectedFolder?.id === removedId) {
+      this.changeSelection({ ...this.selection, folder: targetId ? { id: targetId } : INBOX_SELECTION, offset: 0 });
     } else {
       void this.loadMessages();
     }
-    void this.refreshFlags();
+    void this.refreshFolders();
   }
 
   private selectSort(event: CustomEvent<SortColumn>) {
@@ -535,59 +969,78 @@ export class ArchiveApp extends LitElement {
     this.detailError = "";
   }
 
-  private dropFlag(event: CustomEvent<{ id: number; flag: string }>) {
-    void this.assignFlag(event.detail.id, event.detail.flag);
-  }
+  private async dropFolder(event: CustomEvent<{ ids: readonly number[]; folder: ArchiveFolder }>) {
+    const { ids, folder } = event.detail;
+    if (this.movingMessages || folder.id === this.selectedFolder?.id) return;
 
-  private dropInTrash(event: CustomEvent<number>) {
-    void this.moveToTrash(event.detail);
+    this.movingMessages = true;
+    const description = ids.length === 1 ? "Nachricht" : `${ids.length} Nachrichten`;
+    const destination = folder.type === "trash" ? "in den Papierkorb" : `nach „${folder.name}“`;
+    this.showNotice();
+    try {
+      await archiveApi.moveMessages(ids, folder.id);
+      this.showNotice(`${description} ${destination} verschoben.`);
+      await Promise.all([this.refreshFolders(), this.loadMessages()]);
+    } catch {
+      this.showNotice(ids.length === 1
+        ? `Die Nachricht konnte nicht ${destination} verschoben werden.`
+        : `Die Nachrichten konnten nicht ${destination} verschoben werden.`);
+    } finally {
+      this.movingMessages = false;
+    }
   }
 
   private changeRead(event: CustomEvent<ReadChange>) {
-    void this.setRead(event.detail.id, event.detail.isRead);
+    void this.setRead(event.detail.ids, event.detail.isRead);
   }
 
-  private async setRead(id: number, isRead: boolean) {
+  private async setRead(ids: readonly number[], isRead: boolean) {
     try {
-      await archiveApi.setRead(id, isRead);
-      if (this.detail?.message.id === id) {
+      if (ids.length === 1) {
+        await archiveApi.setRead(ids[0], isRead);
+      } else {
+        await archiveApi.setMessagesRead(ids, isRead);
+      }
+      const updatedIds = new Set(ids);
+      if (this.detail && updatedIds.has(this.detail.message.id)) {
         this.detail = { ...this.detail, message: { ...this.detail.message, isRead } };
       }
       if (this.page) {
         this.page = {
           ...this.page,
-          messages: this.page.messages.map(message => message.id === id ? { ...message, isRead } : message)
+          messages: this.page.messages.map(message => updatedIds.has(message.id) ? { ...message, isRead } : message)
         };
       }
       if (this.listRequest && !this.listRequest.signal.aborted) {
         void this.loadMessages();
       }
-      void this.refreshFlags();
+      void this.refreshFolders();
     } catch {
       this.showNotice("Der Lesestatus konnte nicht gespeichert werden.");
     }
   }
 
-  private assignFromSelect(event: Event) {
+  private moveFromSelect(event: Event) {
     const select = event.currentTarget as HTMLSelectElement;
-    if (this.activeId !== undefined && select.value) {
-      void this.assignFlag(this.activeId, select.value);
+    const target = this.folders.find(folder => folder.id === Number(select.value));
+    if (this.activeId !== undefined && target) {
+      void this.moveToFolder(this.activeId, target);
     }
     select.value = "";
   }
 
-  private async assignFlag(id: number, flag: string) {
+  private async moveToFolder(id: number, folder: ArchiveFolder) {
     this.showNotice();
     try {
-      await archiveApi.assignFlag(id, flag);
-      this.showNotice(`Flag „${flag}“ gesetzt.`);
+      await archiveApi.moveToFolder(id, folder.id);
+      this.showNotice(`Nachricht nach „${folder.name}“ verschoben.`);
       await Promise.all([
-        this.refreshFlags(),
+        this.refreshFolders(),
         this.loadMessages(),
         this.activeId === id ? this.loadDetail(id) : undefined
       ]);
     } catch {
-      this.showNotice(`Das Flag „${flag}“ konnte nicht gesetzt werden.`);
+      this.showNotice(`Die Nachricht konnte nicht nach „${folder.name}“ verschoben werden.`);
     }
   }
 
@@ -602,7 +1055,7 @@ export class ArchiveApp extends LitElement {
         this.closeDetail();
       }
       this.showNotice("Nachricht in den Papierkorb verschoben.");
-      await Promise.all([this.refreshFlags(), this.loadMessages()]);
+      await Promise.all([this.refreshFolders(), this.loadMessages()]);
     } catch {
       this.showNotice("Die Nachricht konnte nicht in den Papierkorb verschoben werden.");
     } finally {

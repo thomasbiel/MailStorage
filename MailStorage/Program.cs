@@ -18,21 +18,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(
         new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
 builder.Services.AddOptions<EmailFetcherOptions>()
-    .BindConfiguration(EmailFetcherOptions.SectionName)
-    .Validate(
-        options => !options.IsConfigured || !string.IsNullOrWhiteSpace(options.UserName),
-        "EmailFetcher requires UserName when Host is configured.")
-    .Validate(options => options.Port is > IPEndPoint.MinPort and <= IPEndPoint.MaxPort,
-        "EmailFetcher:Port must be a valid TCP port.")
-    .Validate(
-        options => options.SocketOptions is SecureSocketOptions.SslOnConnect or SecureSocketOptions.StartTls
-            or SecureSocketOptions.None,
-        "EmailFetcher:SocketOptions must be SslOnConnect, StartTls or None.")
-    .Validate(
-        options => options.PollInterval >= TimeSpan.FromMilliseconds(1) &&
-            options.PollInterval <= TimeSpan.FromMilliseconds(uint.MaxValue - 1),
-        "EmailFetcher:PollInterval must be a positive interval supported by Task.Delay.")
-    .Validate(options => !string.IsNullOrWhiteSpace(options.StoragePath), "EmailFetcher:StoragePath is required.")
+    .BindConfiguration(EmailFetcherOptions.SectionName);
+builder.Services.AddOptions<ArchiveStorageOptions>()
+    .Bind(builder.Configuration)
+    .Validate(options => !string.IsNullOrWhiteSpace(options.StoragePath), "StoragePath is required.")
     .ValidateOnStart();
 
 builder.Services.AddOptions<EmailSenderOptions>()
@@ -45,6 +34,8 @@ builder.Services.AddOptions<EmailSenderOptions>()
 
 builder.Services.AddHostedService<EmailFetcher>();
 builder.Services.AddHostedService<ArchiveAttachmentIndexer>();
+builder.Services.AddHostedService<ArchiveRetentionWorker>();
+builder.Services.AddHostedService<Pop3ServerRetentionWorker>();
 builder.Services.AddSingleton<IPop3CredentialStore>(_ => OperatingSystem.IsWindows()
     ? new WindowsCredentialStore()
     : OperatingSystem.IsMacOS() ? new MacKeychainStore()
@@ -52,11 +43,13 @@ builder.Services.AddSingleton<IPop3CredentialStore>(_ => OperatingSystem.IsWindo
     : throw new PlatformNotSupportedException("No operating-system credential store is available."));
 
 builder.Services.AddSingleton<Pop3Connection>();
-builder.Services.AddSingleton<EmailSender>();
+builder.Services.AddSingleton(services => new EmailSender(
+    services.GetRequiredService<ArchiveAccountStore>(),
+    services.GetRequiredService<IPop3CredentialStore>()));
 builder.Services.AddSingleton<Pop3AccountCommand>();
 builder.Services.AddSingleton(services =>
 {
-    var settings = services.GetRequiredService<IOptions<EmailFetcherOptions>>().Value;
+    var settings = services.GetRequiredService<IOptions<ArchiveStorageOptions>>().Value;
     var environment = services.GetRequiredService<IHostEnvironment>();
     var directory = settings.ResolveStoragePath(environment.ContentRootPath);
     Directory.CreateDirectory(directory);
@@ -67,7 +60,12 @@ builder.Services.AddSingleton<ArchiveQueries>();
 builder.Services.AddSingleton<IFileTypeIconProvider>(services => OperatingSystem.IsWindows()
     ? new WindowsFileTypeIconProvider(services.GetRequiredService<ILogger<WindowsFileTypeIconProvider>>())
     : new UnavailableFileTypeIconProvider());
-builder.Services.AddSingleton<ArchiveFlagStore>();
+builder.Services.AddSingleton(services => new SentMessageArchive(
+    services.GetRequiredService<ArchiveDatabase>(),
+    services.GetRequiredService<ArchiveAccountStore>()));
+builder.Services.AddSingleton<ArchiveAccountStore>();
+builder.Services.AddSingleton<ArchiveAccountTester>();
+builder.Services.AddSingleton<ArchiveFolderStore>();
 builder.Services.AddSingleton<ArchiveRuleStore>();
 builder.Services.AddSingleton<ArchiveImportCommand>();
 

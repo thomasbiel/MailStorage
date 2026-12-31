@@ -26,29 +26,29 @@ public sealed class Pop3RuleApplicationTests
     }
 
     [Test]
-    public void Applies_All_Matching_Rules_When_Archiving_New_Pop3_Mail()
+    public void Uses_The_First_Matching_Destination_When_Archiving_New_Pop3_Mail()
     {
         var database = this.CreateArchive();
-        var flags = new ArchiveFlagStore(database);
-        var hausId = flags.Create("Haus")!.Value;
-        var chefId = flags.Create("Chef")!.Value;
-        var offenId = flags.Create("Offen")!.Value;
+        var folders = new ArchiveFolderStore(database);
+        var hausId = folders.Create("Haus")!.Value;
+        var chefId = folders.Create("Chef")!.Value;
+        var offenId = folders.Create("Offen")!.Value;
         using var connection = database.OpenConnection();
         var writer = new Pop3ArchiveWriter(connection, "key", "Privat");
         var rules = new ArchiveRuleStore(database);
-        rules.Create(new FlagRuleInput(
+        rules.Create(new MailRuleInput(
             "Chef-Domain",
             null,
             hausId,
             true,
             [new RuleConditionInput(RuleField.Sender, RuleOperator.AddressOrDomain, "example.com")]));
-        rules.Create(new FlagRuleInput(
+        rules.Create(new MailRuleInput(
             "Rechnung",
             1,
             chefId,
             true,
             [new RuleConditionInput(RuleField.Subject, RuleOperator.StartsWith, "Rechnung")]));
-        rules.Create(new FlagRuleInput(
+        rules.Create(new MailRuleInput(
             "Deaktiviert",
             null,
             offenId,
@@ -66,28 +66,28 @@ public sealed class Pop3RuleApplicationTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(saved, Is.True);
-            Assert.That(detail.Flags, Is.EquivalentTo(new[] { "Haus", "Chef" }));
+            Assert.That(detail.Folder, Is.EqualTo("Haus"));
         }
     }
 
     [Test]
-    public void Ignores_Other_Account_Rules_And_Keeps_Flags_When_Rules_Change_Later()
+    public void Ignores_Other_Account_Rules_And_Keeps_Folders_When_Rules_Change_Later()
     {
         var database = this.CreateArchive();
-        var flags = new ArchiveFlagStore(database);
-        var hausId = flags.Create("Haus")!.Value;
-        var chefId = flags.Create("Chef")!.Value;
+        var folders = new ArchiveFolderStore(database);
+        var hausId = folders.Create("Haus")!.Value;
+        var chefId = folders.Create("Chef")!.Value;
         using var connection = database.OpenConnection();
         var first = new Pop3ArchiveWriter(connection, "key-1", "Erstes Konto");
         var second = new Pop3ArchiveWriter(connection, "key-2", "Zweites Konto");
         var rules = new ArchiveRuleStore(database);
-        var (_, firstAccountRule) = rules.Create(new FlagRuleInput(
+        var (_, firstAccountRule) = rules.Create(new MailRuleInput(
             "Chef",
             1,
             chefId,
             true,
             [new RuleConditionInput(RuleField.Sender, RuleOperator.AddressOrDomain, "chef@example.com")]));
-        rules.Create(new FlagRuleInput(
+        rules.Create(new MailRuleInput(
             "Deaktiviert",
             null,
             hausId,
@@ -110,8 +110,8 @@ public sealed class Pop3RuleApplicationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(firstDetail.Flags, Is.EqualTo(new[] { "Chef" }));
-            Assert.That(secondDetail.Flags, Is.Empty);
+            Assert.That(firstDetail.Folder, Is.EqualTo("Chef"));
+            Assert.That(secondDetail.Folder, Is.EqualTo(ArchiveFolderName.Inbox));
         }
 
         Assert.That(rules.Delete(firstAccountRule!.Id), Is.True);
@@ -129,8 +129,8 @@ public sealed class Pop3RuleApplicationTests
         var newDetail = allDetails.Single(detail => detail.Message.Subject == "Rechnung April");
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(oldDetail.Flags, Is.EqualTo(new[] { "Chef" }));
-            Assert.That(newDetail.Flags, Is.Empty);
+            Assert.That(oldDetail.Folder, Is.EqualTo("Chef"));
+            Assert.That(newDetail.Folder, Is.EqualTo(ArchiveFolderName.Inbox));
         }
     }
 
@@ -138,10 +138,10 @@ public sealed class Pop3RuleApplicationTests
     public void Does_Not_Apply_Rules_During_Mbox_Import()
     {
         var database = this.CreateArchive();
-        var flags = new ArchiveFlagStore(database);
-        var hausId = flags.Create("Haus")!.Value;
+        var folders = new ArchiveFolderStore(database);
+        var hausId = folders.Create("Haus")!.Value;
         var rules = new ArchiveRuleStore(database);
-        rules.Create(new FlagRuleInput(
+        rules.Create(new MailRuleInput(
             "Chef",
             null,
             hausId,
@@ -164,8 +164,8 @@ public sealed class Pop3RuleApplicationTests
         var detail = archive.GetMessage(archive.ListMessages(new ArchiveListQuery()).Messages.Single().Id)!;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(detail.Flags, Is.EqualTo(new[] { "Eingang" }));
-            Assert.That(archive.GetFlags().Single(flag => flag.Name == "Haus").Count, Is.Zero);
+            Assert.That(detail.Folder, Is.EqualTo("Eingang"));
+            Assert.That(archive.GetFolders().Single(folder => folder.Name == "Haus").Count, Is.Zero);
         }
     }
 
@@ -177,7 +177,9 @@ public sealed class Pop3RuleApplicationTests
         var first = new Pop3ArchiveWriter(connection, "first", "Privat");
         var other = new Pop3ArchiveWriter(connection, "other", "Arbeit");
         var archive = new ArchiveQueries(database);
-        var flag = new ArchiveFlagStore(database).Create("Rechnungen");
+        var folder = targetTrash
+            ? archive.GetFolders().Single(candidate => candidate.Type == FolderType.Trash).Id
+            : new ArchiveFolderStore(database).Create("Rechnungen");
         var mime = CreateMime("Rechnung März", "Chef <chef@example.com>", "Team <team@firma.de>");
         first.SaveMessage(mime, "match", DateTimeOffset.UtcNow, CancellationToken.None);
         other.SaveMessage(mime, "other", DateTimeOffset.UtcNow, CancellationToken.None);
@@ -195,16 +197,15 @@ public sealed class Pop3RuleApplicationTests
         Assert.That(archive.MoveToTrash(alreadyTrashed.Id), Is.True);
 
         var rules = new ArchiveRuleStore(database);
-        var rule = rules.Create(new FlagRuleInput(
+        var rule = rules.Create(new MailRuleInput(
             "Rechnungen",
             firstAccount.Id,
-            targetTrash ? null : flag,
+            folder,
             false,
             [
                 new RuleConditionInput(RuleField.Subject, RuleOperator.StartsWith, "rechnung"),
                 new RuleConditionInput(RuleField.Recipient, RuleOperator.AddressOrDomain, "TEAM@firma.de")
-            ],
-            TargetTrash: targetTrash)).Rule!;
+            ])).Rule!;
 
         Assert.That(rules.Execute(rule.Id, CancellationToken.None), Is.EqualTo(1));
         Assert.That(rules.Execute(rule.Id, CancellationToken.None), Is.Zero);
@@ -213,23 +214,21 @@ public sealed class Pop3RuleApplicationTests
         var otherId = existing.Single(message => message.Id != matching.Id && message.Id != alreadyTrashed.Id).Id;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(detail.IsTrashed, Is.EqualTo(targetTrash));
-            Assert.That(detail.Flags, Is.EqualTo(targetTrash ? Array.Empty<string>() : new[] { "Rechnungen" }));
-            Assert.That(archive.GetMessage(otherId)!.IsTrashed, Is.False);
-            Assert.That(archive.GetMessage(otherId)!.Flags, Is.Empty);
-            Assert.That(archive.GetMessage(alreadyTrashed.Id)!.Flags, Is.Empty);
+            Assert.That(detail.Folder, Is.EqualTo(targetTrash ? ArchiveFolderName.Trash : "Rechnungen"));
+            Assert.That(archive.GetMessage(otherId)!.Folder, Is.EqualTo(ArchiveFolderName.Inbox));
+            Assert.That(archive.GetMessage(alreadyTrashed.Id)!.Folder, Is.EqualTo(ArchiveFolderName.Trash));
             Assert.That(rules.GetAll().Single().IsEnabled, Is.False);
         }
     }
 
     [Test]
-    public void Manually_Marks_Existing_Matches_As_Read_And_Counts_Each_Message_Once([Values] bool assignFlag)
+    public void Manually_Marks_Existing_Matches_As_Read_And_Counts_Each_Message_Once([Values] bool assignFolder)
     {
         var database = this.CreateArchive();
         using var connection = database.OpenConnection();
         var writer = new Pop3ArchiveWriter(connection, "key", "Privat");
         var archive = new ArchiveQueries(database);
-        var target = new ArchiveFlagStore(database).Create("Newsletter");
+        var target = new ArchiveFolderStore(database).Create("Newsletter");
         foreach (var subject in new[] { "Angebot zugeordnet", "Angebot neu", "Rechnung" })
         {
             writer.SaveMessage(
@@ -241,13 +240,13 @@ public sealed class Pop3RuleApplicationTests
 
         var messages = archive.ListMessages(new ArchiveListQuery()).Messages;
         var alreadyAssigned = messages.Single(message => message.Subject == "Angebot zugeordnet");
-        Assert.That(archive.AssignFlag(alreadyAssigned.Id, "Newsletter"), Is.True);
+        Assert.That(archive.MoveToFolder(alreadyAssigned.Id, target!.Value), Is.True);
 
         var rules = new ArchiveRuleStore(database);
-        var rule = rules.Create(new FlagRuleInput(
+        var rule = rules.Create(new MailRuleInput(
             "Angebote",
             null,
-            assignFlag ? target : null,
+            assignFolder ? target : null,
             false,
             [new RuleConditionInput(RuleField.Subject, RuleOperator.StartsWith, "Angebot")],
             MarkAsRead: true)).Rule!;
@@ -258,11 +257,11 @@ public sealed class Pop3RuleApplicationTests
         var newlyMatched = archive.GetMessage(updated.Single(message => message.Subject == "Angebot neu").Id)!;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(newlyMatched.Flags, Is.EqualTo(assignFlag ? new[] { "Newsletter" } : Array.Empty<string>()));
+            Assert.That(newlyMatched.Folder, Is.EqualTo(assignFolder ? "Newsletter" : ArchiveFolderName.Inbox));
             Assert.That(updated.Where(message => message.IsRead).Select(message => message.Subject),
                 Is.EquivalentTo(new[] { "Angebot neu", "Angebot zugeordnet" }));
             Assert.That(rules.GetAll().Single().MarkAsRead, Is.True);
-            Assert.That(archive.ListMessages(new ArchiveListQuery { Trash = true }).Messages, Is.Empty);
+            Assert.That(archive.ListMessages(new ArchiveListQuery { Folder = ArchiveFolderName.Trash }).Messages, Is.Empty);
         }
     }
 
@@ -273,7 +272,7 @@ public sealed class Pop3RuleApplicationTests
         using var connection = database.OpenConnection();
         var writer = new Pop3ArchiveWriter(connection, "key", "Privat");
         var rules = new ArchiveRuleStore(database);
-        var input = new FlagRuleInput(
+        var input = new MailRuleInput(
             "Newsletter",
             null,
             null,
@@ -288,7 +287,7 @@ public sealed class Pop3RuleApplicationTests
             DateTimeOffset.UtcNow,
             CancellationToken.None);
 
-        Assert.That(rules.Update(rule.Id, input with { IsEnabled = true }).Status, Is.EqualTo(FlagRuleSaveStatus.Saved));
+        Assert.That(rules.Update(rule.Id, input with { IsEnabled = true }).Status, Is.EqualTo(MailRuleSaveStatus.Saved));
         writer.SaveMessage(
             CreateMime("Angebot aktiviert", "chef@example.com", "team@firma.de"),
             "after",
@@ -296,7 +295,7 @@ public sealed class Pop3RuleApplicationTests
             CancellationToken.None);
 
         var archive = new ArchiveQueries(database);
-        var inbox = archive.GetFlags().Single(flag => flag.Name == ArchiveFlagName.Inbox);
+        var inbox = archive.GetFolders().Single(folder => folder.Name == ArchiveFolderName.Inbox);
         var messages = archive.ListMessages(new ArchiveListQuery()).Messages;
         using (Assert.EnterMultipleScope())
         {
@@ -308,32 +307,30 @@ public sealed class Pop3RuleApplicationTests
     }
 
     [Test]
-    public void Moves_New_Matching_Pop3_Mail_To_Trash_And_Keeps_Other_Matching_Flags()
+    public void Prioritizes_Trash_And_Combines_The_Read_Action()
     {
         var database = this.CreateArchive();
         using var connection = database.OpenConnection();
         var writer = new Pop3ArchiveWriter(connection, "key", "Privat");
-        var flags = new ArchiveFlagStore(database);
-        var target = flags.Create("Newsletter");
+        var folders = new ArchiveFolderStore(database);
+        var target = folders.Create("Newsletter");
         var rules = new ArchiveRuleStore(database);
         var conditions = new[] { new RuleConditionInput(RuleField.Subject, RuleOperator.Contains, "Angebot") };
-        var trashRule = new FlagRuleInput(
+        var trash = new ArchiveQueries(database).GetFolders().Single(folder => folder.Type == FolderType.Trash);
+        var trashRule = new MailRuleInput(
             "Angebote",
             null,
-            null,
+            trash.Id,
             true,
-            conditions,
-            TargetTrash: true,
-            MarkAsRead: true);
+            conditions);
 
-        Assert.That(rules.Create(trashRule).Rule?.TargetFlagName, Is.EqualTo("Papierkorb"));
         Assert.That(rules.Create(trashRule with
         {
             Name = "Newsletter",
-            TargetFlagId = target,
-            TargetTrash = false,
-            MarkAsRead = false
+            TargetFolderId = target,
+            MarkAsRead = true
         }).Rule, Is.Not.Null);
+        Assert.That(rules.Create(trashRule).Rule?.TargetFolderName, Is.EqualTo(ArchiveFolderName.Trash));
         writer.SaveMessage(
             CreateMime("Angebot", "Chef <chef@example.com>", "Team <team@firma.de>"),
             "matching",
@@ -341,11 +338,71 @@ public sealed class Pop3RuleApplicationTests
             CancellationToken.None);
 
         var archive = new ArchiveQueries(database);
-        var message = archive.ListMessages(new ArchiveListQuery { Trash = true }).Messages.Single();
+        var message = archive.ListMessages(new ArchiveListQuery { Folder = ArchiveFolderName.Trash }).Messages.Single();
         var detail = archive.GetMessage(message.Id)!;
-        Assert.That(detail.Flags, Is.EqualTo(new[] { "Newsletter" }));
+        Assert.That(detail.Folder, Is.EqualTo(ArchiveFolderName.Trash));
         Assert.That(message.IsRead, Is.True);
         Assert.That(archive.GetOriginal(message.Id), Is.Not.Empty);
+    }
+
+    [Test]
+    public void Reuses_Message_Addresses_And_Matches_Selected_Body_Text_In_Both_Rule_Paths()
+    {
+        const string sender = "Chef <chef@example.com>";
+        const string recipients = "Team <team@example.com>, Büro <buero@example.com>";
+        const string excerpt = "Referenz AB-12\nBitte ablegen";
+        var database = this.CreateArchive();
+        using var connection = database.OpenConnection();
+        var writer = new Pop3ArchiveWriter(connection, "key", "Privat");
+        var receivedAt = DateTimeOffset.UtcNow;
+        writer.SaveMessage(
+            CreateMime("Bestehend", sender, recipients, "Hinweis\r\n" + excerpt.ReplaceLineEndings("\r\n")),
+            "existing",
+            receivedAt,
+            CancellationToken.None);
+
+        writer.SaveMessage(
+            CreateMime("Referenz AB-12", sender, recipients, "Anderer Text"),
+            "other",
+            receivedAt,
+            CancellationToken.None);
+
+        var archive = new ArchiveQueries(database);
+        var existing = archive.ListMessages(new ArchiveListQuery()).Messages.Single(message => message.Subject == "Bestehend");
+        var source = archive.GetRuleSource(existing.Id)!;
+        var folders = new ArchiveFolderStore(database);
+        var target = folders.Create("Ablage")!.Value;
+        var rules = new ArchiveRuleStore(database);
+        var input = new MailRuleInput(
+            "Aus Mail erzeugt",
+            null,
+            target,
+            true,
+            [
+                new RuleConditionInput(RuleField.Sender, RuleOperator.AddressOrDomain, source.SenderAddresses.Single()),
+                new RuleConditionInput(RuleField.Recipient, RuleOperator.AddressOrDomain, "buero@example.com"),
+                new RuleConditionInput(RuleField.Body, RuleOperator.Contains, excerpt)
+            ]);
+
+        var rule = rules.Create(input).Rule!;
+        Assert.That(rules.Execute(rule.Id, CancellationToken.None), Is.EqualTo(1));
+        writer.SaveMessage(
+            CreateMime("Neu", sender, recipients, excerpt.ToUpperInvariant()),
+            "new",
+            receivedAt,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(source.Subject, Is.EqualTo("Bestehend"));
+            Assert.That(source.SenderAddresses, Is.EqualTo(new[] { "chef@example.com" }));
+            Assert.That(source.RecipientAddresses, Is.EqualTo(new[] { "team@example.com", "buero@example.com" }));
+            Assert.That(source.Body.ReplaceLineEndings("\n"), Does.Contain(excerpt));
+            Assert.That(archive.GetRuleSource(long.MaxValue), Is.Null);
+            Assert.That(archive.GetMessage(existing.Id)!.Message.IsRead, Is.False);
+            Assert.That(archive.ListMessages(new ArchiveListQuery { FolderId = target }).Messages.Select(mail => mail.Subject),
+                Is.EquivalentTo(new[] { "Bestehend", "Neu" }));
+        }
     }
 
     private ArchiveDatabase CreateArchive()
@@ -364,13 +421,13 @@ public sealed class Pop3RuleApplicationTests
         return (long)command.ExecuteScalar()!;
     }
 
-    private static byte[] CreateMime(string subject, string from, string to)
+    private static byte[] CreateMime(string subject, string from, string to, string body = "Inhalt")
     {
         using var message = new MimeMessage();
         message.From.Add(MailboxAddress.Parse(from));
-        message.To.Add(MailboxAddress.Parse(to));
+        message.To.AddRange(InternetAddressList.Parse(to));
         message.Subject = subject;
-        message.Body = new TextPart("plain") { Text = "Inhalt" };
+        message.Body = new TextPart("plain") { Text = body };
         using var stream = new MemoryStream();
         message.WriteTo(stream);
         return stream.ToArray();

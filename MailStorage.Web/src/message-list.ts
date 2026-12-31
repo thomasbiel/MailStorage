@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type { ArchiveMessage, ComposeMode } from "./archive-api";
 import type { SortColumn, SortDirection } from "./archive-state";
@@ -8,7 +8,7 @@ import { formatMailSize } from "./mail-size";
 
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
 
-export interface ReadChange { id: number; isRead: boolean; }
+export interface ReadChange { ids: number[]; isRead: boolean; }
 export interface ComposeRequest { id: number; mode: ComposeMode; }
 
 export function formatMailDate(value: string | null): string {
@@ -20,36 +20,58 @@ export class MessageList extends LitElement {
   @property({ attribute: false }) accessor messages: readonly ArchiveMessage[] = [];
   @property() accessor sort: SortColumn = "receivedAt";
   @property() accessor direction: SortDirection = "desc";
+  @property() accessor senderLabel = "Absender";
   @property({ type: Boolean }) accessor canDrag = true;
   @state() private accessor selection: { id: number; trigger: HTMLElement } | undefined;
+  @state() private accessor markedIds: ReadonlySet<number> = new Set<number>();
   @query(".message-menu") private accessor menu!: HTMLElement;
 
   protected override createRenderRoot() {
     return this;
   }
 
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (!changed.has("messages") || this.markedIds.size === 0) return;
+
+    this.markedIds = new Set(this.messages.filter(message => this.markedIds.has(message.id)).map(message => message.id));
+  }
+
   protected override render() {
     const selected = this.messages.find(message => message.id === this.selection?.id);
+    const allMarked = this.messages.length > 0 && this.markedIds.size === this.messages.length;
+    const readTargets = selected ? this.getActionTargets(selected) : [];
+    const markAsRead = readTargets.some(message => !message.isRead);
     return html`
       <table class="message-table" aria-label="Nachrichten">
         <thead>
           <tr>
+            <th scope="col" class="message-selection" @click=${this.toggleAll}>
+              <input type="checkbox" aria-label="Alle sichtbaren Mails auswählen"
+                title="Alle sichtbaren Mails auswählen" .checked=${allMarked}
+                .indeterminate=${this.markedIds.size > 0 && !allMarked}
+                @click=${(event: MouseEvent) => event.stopPropagation()} @change=${this.toggleAll}>
+            </th>
             ${this.sortHeader("subject", "Betreff")}
-            ${this.sortHeader("sender", "Absender")}
+            ${this.sortHeader("sender", this.senderLabel)}
             ${this.sortHeader("receivedAt", "Eingangsdatum")}
+            ${this.sortHeader("hasAttachments", "Anhänge")}
             ${this.sortHeader("sizeBytes", "Größe")}
           </tr>
         </thead>
         <tbody>
           ${this.messages.map(message => html`
-            <tr draggable=${String(this.canDrag)}
+            <tr draggable=${String(this.canDrag)} ?data-marked=${this.markedIds.has(message.id)}
               @contextmenu=${(event: MouseEvent) => this.openMenu(event, message.id)}
               @keydown=${(event: KeyboardEvent) => {
                 if (isContextMenuShortcut(event)) void this.openMenu(event, message.id);
               }}
               @dragstart=${(event: DragEvent) => {
-                if (this.canDrag) startMessageDrag(event, message.id);
+                if (this.canDrag) startMessageDrag(event, this.getActionTargets(message).map(target => target.id));
               }}>
+              <td class="message-selection">
+                <input type="checkbox" aria-label=${`Mail auswählen: ${message.subject || "(Ohne Betreff)"}`}
+                  .checked=${this.markedIds.has(message.id)} @change=${() => this.toggleMarked(message.id)}>
+              </td>
               <td>
                 <button class="message-subject" ?data-unread=${!message.isRead}
                   title=${message.subject || "(Ohne Betreff)"}
@@ -66,6 +88,12 @@ export class MessageList extends LitElement {
                   ? html`<time datetime=${message.receivedAt}>${formatMailDate(message.receivedAt)}</time>`
                   : "–"}
               </td>
+              <td class="message-attachment-column">
+                ${message.hasAttachments ? html`
+                  <span class="message-attachment-icon" role="img" aria-label="Anhänge vorhanden"
+                    title="Anhänge vorhanden"></span>
+                ` : nothing}
+              </td>
               <td class="message-size" title=${message.sizeBytes == null ? "" : `${message.sizeBytes} B`}>
                 ${formatMailSize(message.sizeBytes)}
               </td>
@@ -77,16 +105,31 @@ export class MessageList extends LitElement {
         @toggle=${this.onMenuToggle} @keydown=${this.onMenuKey}>
         ${selected ? html`
           <button type="button" role="menuitem" tabindex="-1"
-            @click=${() => this.changeRead(selected)}>
-            ${selected.isRead ? "Als ungelesen markieren" : "Als gelesen markieren"}
+            @click=${() => this.changeRead(readTargets, markAsRead)}>
+            ${markAsRead ? "Als gelesen markieren" : "Als ungelesen markieren"}
           </button>
           <button type="button" role="menuitem" tabindex="-1"
             @click=${() => this.compose(selected.id, "reply")}>Antworten</button>
           <button type="button" role="menuitem" tabindex="-1"
             @click=${() => this.compose(selected.id, "forward")}>Weiterleiten</button>
+          <button type="button" role="menuitem" tabindex="-1"
+            @click=${() => this.createRule(selected.id)}>Regel erzeugen</button>
         ` : nothing}
       </div>
     `;
+  }
+
+  private toggleAll() {
+    this.markedIds = this.markedIds.size === this.messages.length
+      ? new Set()
+      : new Set(this.messages.map(message => message.id));
+  }
+
+  private toggleMarked(id: number) {
+    const marked = new Set(this.markedIds);
+    if (!marked.delete(id)) marked.add(id);
+
+    this.markedIds = marked;
   }
 
   private async openMenu(event: MouseEvent | KeyboardEvent, id: number) {
@@ -115,10 +158,16 @@ export class MessageList extends LitElement {
     this.selection = undefined;
   }
 
-  private changeRead(message: ArchiveMessage) {
+  private getActionTargets(message: ArchiveMessage): readonly ArchiveMessage[] {
+    return this.markedIds.has(message.id)
+      ? this.messages.filter(candidate => this.markedIds.has(candidate.id))
+      : [message];
+  }
+
+  private changeRead(messages: readonly ArchiveMessage[], isRead: boolean) {
     this.closeMenu();
     this.dispatchEvent(new CustomEvent<ReadChange>("message-read", {
-      detail: { id: message.id, isRead: !message.isRead }
+      detail: { ids: messages.map(message => message.id), isRead }
     }));
   }
 
@@ -127,13 +176,20 @@ export class MessageList extends LitElement {
     this.dispatchEvent(new CustomEvent<ComposeRequest>("message-compose", { detail: { id, mode } }));
   }
 
+  private createRule(id: number) {
+    this.closeMenu();
+    this.emit("message-create-rule", id);
+  }
+
   private sortHeader(column: SortColumn, name: string) {
     const active = this.sort === column;
     const sort = active ? (this.direction === "asc" ? "ascending" : "descending") : "none";
     return html`
-      <th scope="col" aria-sort=${sort}>
-        <button @click=${() => this.emit("message-sort", column)}>
-          ${name}<span aria-hidden="true">${active ? (sort === "ascending" ? "↑" : "↓") : "↕"}</span>
+      <th scope="col" aria-sort=${sort} class=${column === "hasAttachments" ? "message-attachment-column" : ""}>
+        <button aria-label=${name} title=${column === "hasAttachments" ? name : nothing}
+          @click=${() => this.emit("message-sort", column)}>
+          ${column === "hasAttachments" ? html`<i class="message-attachment-icon" aria-hidden="true"></i>` : name}
+          <span aria-hidden="true">${active ? (sort === "ascending" ? "↑" : "↓") : "↕"}</span>
         </button>
       </th>
     `;

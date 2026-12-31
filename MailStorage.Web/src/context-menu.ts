@@ -2,16 +2,21 @@ export function isContextMenuShortcut(event: KeyboardEvent) {
   return event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
 }
 
-export function showContextMenu(menu: HTMLElement, trigger: HTMLElement, event: MouseEvent | KeyboardEvent) {
+export function showContextMenu(
+  menu: HTMLElement,
+  trigger: HTMLElement,
+  event: MouseEvent | KeyboardEvent,
+  alignment: "start" | "end" = "start"
+) {
   const bounds = trigger.getBoundingClientRect();
   const rightClick = event instanceof MouseEvent && event.button === 2;
-  const x = rightClick ? event.clientX : bounds.left;
   const y = rightClick ? event.clientY : bounds.bottom + 3;
   if (!menu.matches(":popover-open")) {
     trigger.focus({ preventScroll: true });
     menu.showPopover();
   }
   const margin = 4;
+  const x = rightClick ? event.clientX : alignment === "end" ? bounds.right - menu.offsetWidth : bounds.left;
   menu.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - menu.offsetWidth - margin))}px`;
   menu.style.top = `${Math.max(margin, Math.min(y, window.innerHeight - menu.offsetHeight - margin))}px`;
   menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });

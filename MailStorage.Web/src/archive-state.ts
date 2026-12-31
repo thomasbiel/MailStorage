@@ -1,9 +1,18 @@
-export type SortColumn = "receivedAt" | "subject" | "sender" | "sizeBytes";
+export type SortColumn = "receivedAt" | "subject" | "sender" | "sizeBytes" | "hasAttachments";
 export type SortDirection = "asc" | "desc";
 
+export type FolderType = "custom" | "inbox" | "sent" | "trash";
+export type SystemFolderType = Exclude<FolderType, "custom">;
+
+export type FolderSelection =
+  | { id: number }
+  | { systemType: SystemFolderType }
+  | { legacyName: string };
+
+export const INBOX_SELECTION: FolderSelection = { systemType: "inbox" };
+
 export interface ArchiveState {
-  flag: string;
-  trash: boolean;
+  folder: FolderSelection;
   search: string;
   sort: SortColumn;
   direction: SortDirection;
@@ -11,21 +20,16 @@ export interface ArchiveState {
 }
 
 export const MAX_SEARCH_LENGTH = 500;
-export const INBOX_FLAG_NAME = "Inbox";
 
 export function readArchiveState(parameters: URLSearchParams): ArchiveState {
   const sort = parameters.get("sort");
   const direction = parameters.get("direction");
   const offset = Number(parameters.get("offset") ?? 0);
 
-  const trash = parameters.get("trash") === "true";
-  const flag = parameters.get("flag");
-  const selectedFlag = !flag || flag.toLowerCase() === INBOX_FLAG_NAME.toLowerCase() ? INBOX_FLAG_NAME : flag;
   return {
-    flag: trash ? "" : selectedFlag,
-    trash,
+    folder: readFolderSelection(parameters),
     search: (parameters.get("search") ?? "").slice(0, MAX_SEARCH_LENGTH),
-    sort: sort === "subject" || sort === "sender" || sort === "sizeBytes" ? sort : "receivedAt",
+    sort: sort === "subject" || sort === "sender" || sort === "sizeBytes" || sort === "hasAttachments" ? sort : "receivedAt",
     direction: direction === "asc" ? "asc" : "desc",
     offset: Number.isSafeInteger(offset) && offset > 0 && offset <= 2_147_483_647 ? offset : 0
   };
@@ -33,10 +37,13 @@ export function readArchiveState(parameters: URLSearchParams): ArchiveState {
 
 export function writeArchiveState(state: ArchiveState): URLSearchParams {
   const parameters = new URLSearchParams();
-  if (state.trash) {
-    parameters.set("trash", "true");
+  const folder = state.folder;
+  if ("id" in folder) {
+    parameters.set("folderId", String(folder.id));
+  } else if ("systemType" in folder) {
+    parameters.set("systemFolder", folder.systemType);
   } else {
-    parameters.set("flag", state.flag || INBOX_FLAG_NAME);
+    parameters.set("folder", folder.legacyName);
   }
   if (state.search.trim()) {
     parameters.set("search", state.search.trim());
@@ -52,7 +59,19 @@ export function writeArchiveState(state: ArchiveState): URLSearchParams {
 export function changeSort(state: ArchiveState, column: SortColumn): ArchiveState {
   const direction = state.sort === column
     ? state.direction === "asc" ? "desc" : "asc"
-    : column === "receivedAt" ? "desc" : "asc";
+    : column === "receivedAt" || column === "hasAttachments" ? "desc" : "asc";
 
   return { ...state, sort: column, direction, offset: 0 };
+}
+
+function readFolderSelection(parameters: URLSearchParams): FolderSelection {
+  const id = Number(parameters.get("folderId"));
+  if (Number.isSafeInteger(id) && id > 0) return { id };
+
+  const systemType = parameters.get("systemFolder");
+  if (systemType === "inbox" || systemType === "sent" || systemType === "trash") return { systemType };
+  if (parameters.get("trash") === "true") return { systemType: "trash" };
+
+  const legacyName = parameters.get("folder") ?? parameters.get("flag");
+  return legacyName ? { legacyName } : INBOX_SELECTION;
 }
