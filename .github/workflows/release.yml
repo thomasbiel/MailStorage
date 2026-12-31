@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   windows-x64-release:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -33,11 +33,11 @@ jobs:
         run: dotnet publish MailStorage/MailStorage.csproj -c Release -r win-x64 --self-contained false -p:EnableSourceLink=false -p:DebugType=None -p:DebugSymbols=false -o publish
 
       - name: Create release archive
-        shell: pwsh
+        shell: bash
         run: |
-          Get-ChildItem publish -Recurse -Filter *.pdb | Remove-Item -Force
-          New-Item -ItemType Directory -Force release | Out-Null
-          Compress-Archive -Path publish\* -DestinationPath release/MailStorage-win-x64.zip -Force
+          find publish -type f -name '*.pdb' -delete
+          mkdir -p release
+          (cd publish && zip -r ../release/MailStorage-win-x64.zip .)
 
       - uses: actions/upload-artifact@v7.0.2
         with:
