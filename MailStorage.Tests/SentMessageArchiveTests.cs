@@ -35,7 +35,8 @@ public sealed class SentMessageArchiveTests
             UserName = "account@example.test"
         };
         var mime = CreateMime("Gesendete Mail", "account@example.test", "empfaenger@example.test");
-        var sentId = new SentMessageArchive(database, options).Save(mime, CancellationToken.None);
+        var sentId = new SentMessageArchive(database, options, new ArchiveChangeNotifier())
+            .Save(mime, CancellationToken.None);
         using (var connection = database.OpenConnection())
         using (var command = connection.CreateCommand())
         {

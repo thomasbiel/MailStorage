@@ -45,7 +45,8 @@ public sealed class EmailFetcherTests
             new Pop3Connection(new FixturePop3CredentialStore()),
             database,
             accounts,
-            NullLogger<EmailFetcher>.Instance);
+            NullLogger<EmailFetcher>.Instance,
+            new ArchiveChangeNotifier());
 
         var frequentPoll = new FixturePop3Server(frequentListener, [], supportsUids: true).ServeAsync(timeout.Token);
         await fetcher.RunOnceAsync(now, timeout.Token);

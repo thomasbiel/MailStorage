@@ -9,21 +9,27 @@ namespace MailStorage.Tests;
 public sealed class ArchiveChangeNotifierTests
 {
     [Test]
-    public async Task Notifies_Subscribers_And_Removes_Disposed_Subscriptions()
+    public async Task Notifies_Active_Subscribers()
     {
         var notifier = new ArchiveChangeNotifier();
-        var reader = notifier.Subscribe(out var dispose);
-        var removed = notifier.Subscribe(out var remove);
-        remove();
+        using var subscription = notifier.Subscribe();
 
         notifier.NotifyMessagesChanged();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(await reader.WaitToReadAsync(CancellationToken.None), Is.True);
-            Assert.That(reader.TryRead(out _), Is.True);
-        }
 
-        dispose();
+        await subscription.WaitForMessagesChangedAsync(CancellationToken.None);
+    }
+
+    [Test]
+    public async Task Removes_Disposed_Subscriptions()
+    {
+        var notifier = new ArchiveChangeNotifier();
+        var subscription = notifier.Subscribe();
+        subscription.Dispose();
+
+        notifier.NotifyMessagesChanged();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(
+            () => subscription.WaitForMessagesChangedAsync(CancellationToken.None));
     }
 
     [Test]
@@ -48,7 +54,7 @@ public sealed class ArchiveChangeNotifierTests
                 null,
                 null));
             var notifier = new ArchiveChangeNotifier();
-            var reader = notifier.Subscribe(out var dispose);
+            using var subscription = notifier.Subscribe();
             using var fetcher = new EmailFetcher(
                 Options.Create(new EmailFetcherOptions()),
                 new Pop3Connection(new FixturePop3CredentialStore()),
@@ -61,14 +67,8 @@ public sealed class ArchiveChangeNotifierTests
 
             await fetcher.RunOnceAsync(DateTimeOffset.UtcNow, timeout.Token);
 
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(await poll, Is.EqualTo(new[] { "RETR 1", "QUIT" }));
-                Assert.That(await reader.WaitToReadAsync(timeout.Token), Is.True);
-                Assert.That(reader.TryRead(out _), Is.True);
-            }
-
-            dispose();
+            Assert.That(await poll, Is.EqualTo(new[] { "RETR 1", "QUIT" }));
+            await subscription.WaitForMessagesChangedAsync(timeout.Token);
         }
         finally
         {

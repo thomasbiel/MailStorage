@@ -7,7 +7,7 @@ internal static class ArchiveEndpoints
     public static void MapArchiveEndpoints(this WebApplication app)
     {
         var api = app.MapGroup("/api");
-        api.MapGet("/events", StreamEvents);
+        api.MapGet("/events", ArchiveEventStream.StreamAsync);
         api.MapGet("/folders", (ArchiveQueries archive) => archive.GetFolders());
         api.MapPost("/folders", CreateFolder);
         api.MapPut("/folders/order", SaveFolderOrder);
@@ -63,51 +63,6 @@ internal static class ArchiveEndpoints
 
         api.MapPut("/messages/{id:long}/trash", (long id, ArchiveQueries archive) =>
             archive.MoveToTrash(id) ? Results.NoContent() : Results.NotFound());
-    }
-
-    private static async Task StreamEvents(
-        HttpContext context,
-        ArchiveChangeNotifier notifier,
-        CancellationToken cancellationToken)
-    {
-        context.Response.ContentType = "text/event-stream";
-        context.Response.Headers.CacheControl = "no-cache";
-        context.Response.Headers["X-Accel-Buffering"] = "no";
-        await context.Response.WriteAsync("retry: 5000\n\n", cancellationToken);
-        await context.Response.Body.FlushAsync(cancellationToken);
-        var reader = notifier.Subscribe(out var dispose);
-        try
-        {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                wait.CancelAfter(TimeSpan.FromSeconds(15));
-                try
-                {
-                    if (await reader.WaitToReadAsync(wait.Token))
-                    {
-                        while (reader.TryRead(out _))
-                        {
-                        }
-
-                        await context.Response.WriteAsync("event: messages-changed\ndata: {}\n\n", cancellationToken);
-                        await context.Response.Body.FlushAsync(cancellationToken);
-                    }
-                }
-                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-                {
-                    await context.Response.WriteAsync(": ping\n\n", cancellationToken);
-                    await context.Response.Body.FlushAsync(cancellationToken);
-                }
-            }
-        }
-        catch (Exception exception) when (exception is OperationCanceledException or IOException)
-        {
-        }
-        finally
-        {
-            dispose();
-        }
     }
 
     private static IResult MoveMessages(MessageFolderMove move, ArchiveQueries archive)

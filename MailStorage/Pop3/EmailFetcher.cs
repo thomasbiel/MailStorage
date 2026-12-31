@@ -10,7 +10,7 @@ internal sealed class EmailFetcher(
     ArchiveDatabase database,
     ArchiveAccountStore accounts,
     ILogger<EmailFetcher> logger,
-    ArchiveChangeNotifier? notifier = null) : BackgroundService
+    ArchiveChangeNotifier notifier) : BackgroundService
 {
     private static readonly TimeSpan ScheduleCheckInterval = TimeSpan.FromSeconds(10);
     private readonly IOptions<EmailFetcherOptions> options = options;
@@ -18,6 +18,7 @@ internal sealed class EmailFetcher(
     private readonly ArchiveDatabase database = database;
     private readonly ArchiveAccountStore accounts = accounts;
     private readonly ILogger<EmailFetcher> logger = logger;
+    private readonly ArchiveChangeNotifier notifier = notifier;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -121,25 +122,30 @@ internal sealed class EmailFetcher(
 
         var messageUids = client.SupportsUids ? await client.GetMessageUidsAsync(cancellationToken) : null;
         var savedCount = 0;
-        for (var index = 0; index < client.Count; index++)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (await importer.ImportAsync(
-                client,
-                index,
-                messageUids?[index],
-                cancellationToken))
+            for (var index = 0; index < client.Count; index++)
             {
-                savedCount++;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (await importer.ImportAsync(
+                    client,
+                    index,
+                    messageUids?[index],
+                    cancellationToken))
+                {
+                    savedCount++;
+                }
+            }
+
+            await client.DisconnectAsync(quit: true, cancellationToken);
+            return savedCount;
+        }
+        finally
+        {
+            if (savedCount > 0)
+            {
+                this.notifier.NotifyMessagesChanged();
             }
         }
-
-        await client.DisconnectAsync(quit: true, cancellationToken);
-        if (savedCount > 0)
-        {
-            notifier?.NotifyMessagesChanged();
-        }
-
-        return savedCount;
     }
 }

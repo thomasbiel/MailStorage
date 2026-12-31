@@ -1,45 +1,37 @@
-using System.Threading.Channels;
-
 namespace MailStorage;
 
 internal sealed class ArchiveChangeNotifier
 {
     private readonly object gate = new();
-    private readonly HashSet<Channel<bool>> subscribers = [];
+    private readonly HashSet<ArchiveChangeSubscription> subscriptions = [];
 
     public void NotifyMessagesChanged()
     {
         lock (this.gate)
         {
-            foreach (var subscriber in this.subscribers)
+            foreach (var subscription in this.subscriptions)
             {
-                subscriber.Writer.TryWrite(true);
+                subscription.NotifyMessagesChanged();
             }
         }
     }
 
-    public ChannelReader<bool> Subscribe(out Action dispose)
+    public ArchiveChangeSubscription Subscribe()
     {
-        var channel = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
-        {
-            FullMode = BoundedChannelFullMode.DropOldest,
-            SingleReader = true,
-            SingleWriter = false
-        });
+        var subscription = new ArchiveChangeSubscription(this);
         lock (this.gate)
         {
-            this.subscribers.Add(channel);
+            this.subscriptions.Add(subscription);
         }
 
-        dispose = () =>
-        {
-            lock (this.gate)
-            {
-                this.subscribers.Remove(channel);
-            }
+        return subscription;
+    }
 
-            channel.Writer.TryComplete();
-        };
-        return channel.Reader;
+    internal void Unsubscribe(ArchiveChangeSubscription subscription)
+    {
+        lock (this.gate)
+        {
+            this.subscriptions.Remove(subscription);
+        }
     }
 }

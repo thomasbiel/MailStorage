@@ -139,7 +139,8 @@ public sealed class Pop3AccountCommandTests
                 new Pop3Connection(new FixturePop3CredentialStore()),
                 database,
                 new ArchiveAccountStore(database),
-                NullLogger<EmailFetcher>.Instance);
+                NullLogger<EmailFetcher>.Instance,
+                new ArchiveChangeNotifier());
 
             var server = new FixturePop3Server(listener, FixtureMessages, supportsUids: true);
             var firstPoll = server.ServeAsync(timeout.Token);

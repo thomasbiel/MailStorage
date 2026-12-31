@@ -7,22 +7,26 @@ internal sealed class SentMessageArchive
     private readonly ArchiveDatabase database;
     private readonly ArchiveAccountStore? accounts;
     private readonly Pop3ConnectionSettings? options;
-    private readonly ArchiveChangeNotifier? notifier;
+    private readonly ArchiveChangeNotifier notifier;
 
     internal SentMessageArchive(
         ArchiveDatabase database,
         ArchiveAccountStore accounts,
-        ArchiveChangeNotifier? notifier = null)
+        ArchiveChangeNotifier notifier)
     {
         this.database = database;
         this.accounts = accounts;
         this.notifier = notifier;
     }
 
-    internal SentMessageArchive(ArchiveDatabase database, Pop3ConnectionSettings options)
+    internal SentMessageArchive(
+        ArchiveDatabase database,
+        Pop3ConnectionSettings options,
+        ArchiveChangeNotifier notifier)
     {
         this.database = database;
         this.options = options;
+        this.notifier = notifier;
     }
 
     public long? Save(byte[] mime, CancellationToken cancellationToken)
@@ -83,7 +87,7 @@ internal sealed class SentMessageArchive
         transaction.Commit();
         if (isNew)
         {
-            this.notifier?.NotifyMessagesChanged();
+            this.notifier.NotifyMessagesChanged();
         }
 
         return messageId;
