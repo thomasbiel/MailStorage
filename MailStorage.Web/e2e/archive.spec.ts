@@ -427,6 +427,7 @@ test("starts in the inbox and omits the all-messages entry", async ({ page }) =>
     return url.pathname === "/api/messages" && url.searchParams.get("systemFolder") === "inbox";
   });
   await page.goto("/");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon.svg");
   await inboxRequest;
   await expect(folder(page, "Inbox")).toHaveAttribute("aria-pressed", "true");
   await expect(folder(page, "Alle Nachrichten")).toHaveCount(0);
