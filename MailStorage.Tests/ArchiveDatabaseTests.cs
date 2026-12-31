@@ -59,7 +59,7 @@ public sealed class ArchiveDatabaseTests
                 "tags", "message_tags", "address_books", "contacts", "address_book_contacts",
                 "mailing_lists", "mailing_list_members"
             ]));
-            Assert.That(ReadScalar(command, "PRAGMA user_version;"), Is.EqualTo(19));
+            Assert.That(ReadScalar(command, "PRAGMA user_version;"), Is.EqualTo(20));
             Assert.That(ReadScalar(command, "PRAGMA foreign_keys;"), Is.EqualTo(1));
             Assert.That(ReadScalar(command, "PRAGMA auto_vacuum;"), Is.EqualTo(2));
             Assert.That(ReadScalar(command, "PRAGMA journal_mode;"), Is.EqualTo("wal"));

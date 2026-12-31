@@ -5,6 +5,49 @@ namespace MailStorage.Tests;
 public sealed class ArchiveQueriesTests
 {
     [Test]
+    public void Finds_Subject_Substrings_Case_Insensitively()
+    {
+        var directory = Directory.CreateTempSubdirectory("mailstorage-subject-search-");
+        try
+        {
+            var database = new ArchiveDatabase(Path.Combine(directory.FullName, "archive.sqlite"));
+            using (var connection = database.OpenConnection())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = """
+                    INSERT INTO accounts (id, display_name, account_type) VALUES (1, 'Archiv', 'archive');
+                    INSERT INTO messages (
+                        id, account_id, content_fingerprint, subject, sender, recipients, archived_at, body_text
+                    ) VALUES
+                        (1, 1, randomblob(32), 'Ihre Jahresrechnung ist da', '', '', '2026-01-01', 'Text'),
+                        (2, 1, randomblob(32), 'Proformarechnung 132185', '', '', '2026-01-01', 'Text'),
+                        (3, 1, randomblob(32), 'Unabhängige Nachricht', '', '', '2026-01-01', 'Text');
+                    """;
+                command.ExecuteNonQuery();
+            }
+
+            var archive = new ArchiveQueries(database);
+            var lower = archive.ListMessages(new ArchiveListQuery { Search = "rechnung" });
+            var upper = archive.ListMessages(new ArchiveListQuery { Search = "RECHNUNG" });
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(lower.Total, Is.EqualTo(2));
+                Assert.That(lower.Messages.Select(message => message.Id), Is.EquivalentTo(new[] { 1L, 2L }));
+                Assert.That(upper.Total, Is.EqualTo(2));
+            }
+        }
+        finally
+        {
+            foreach (var file in directory.EnumerateFiles())
+            {
+                file.Delete();
+            }
+
+            directory.Delete();
+        }
+    }
+
+    [Test]
     public void Sorts_By_Original_Mail_Size_Before_Paging_With_Missing_Sizes_Last([Values] bool ascending)
     {
         var directory = Directory.CreateTempSubdirectory("mailstorage-size-order-");

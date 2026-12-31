@@ -119,7 +119,7 @@ Bei bytegleichem MIME-Inhalt speichert der Import innerhalb eines Kontos eine Na
 | `archive_folders`, `messages.folder_id` | Jede Mail verweist auf genau eine Ordner-ID. `folder_type` speichert das Enum `FolderType` als Integer. `Custom = 0`, `Inbox = 1`, `Sent = 2` und `Trash = 3`. Die drei Systemordner werden bei der Initialisierung angelegt. `retention_days` speichert die optionale Altersgrenze in Tagen; der Papierkorb erhält standardmäßig 90 Tage. Ihre Anzeigenamen können unabhängig davon lokalisiert werden. |
 | `deleted_pop3_uids` | Tombstones gelöschter POP3-Nachrichten je Konto, damit alte Nachrichten nach der Altersbereinigung nicht erneut abgerufen werden. |
 | `message_reads` | Eine Zuordnung je in MailStorage gelesener Nachricht. |
-| `message_search` | FTS5-Volltextindex über Betreff, Absender, Empfänger und Nachrichtentext. |
+| `message_search` | FTS5-Trigram-Index über Betreff, Absender, Empfänger und Nachrichtentext für case-insensitive Teiltextsuche. |
 | `tags`, `message_tags` | Bearbeitbare Tags je Konto. Eine Nachricht kann mehrere Tags tragen. |
 | `address_books`, `contacts`, `address_book_contacts` | Mehrere Adressbücher je Konto. Ein Kontakt enthält Anzeigename und E-Mail-Adresse und kann in mehreren Büchern stehen. |
 | `mailing_lists`, `mailing_list_members` | Benannte Verteiler je Konto. Sie enthalten Kontakte desselben Kontos, auch aus verschiedenen Adressbüchern. |

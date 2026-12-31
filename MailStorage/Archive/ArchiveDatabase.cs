@@ -24,7 +24,8 @@ public sealed class ArchiveDatabase
         "016_FolderRetention.sql",
         "017_AccountSettings.sql",
         "018_Pop3ServerRetention.sql",
-        "019_Pop3PollInterval.sql"
+        "019_Pop3PollInterval.sql",
+        "020_SearchTrigram.sql"
     ];
 
     private readonly string connectionString;
