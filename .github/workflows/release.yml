@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-x64-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: MailStorage.Web/package-lock.json
+
+      - name: Build frontend
+        working-directory: MailStorage.Web
+        run: |
+          npm ci --legacy-peer-deps
+          npm run build
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Publish Windows x64 release
+        run: dotnet publish MailStorage/MailStorage.csproj -c Release -r win-x64 --self-contained false -p:EnableSourceLink=false -p:DebugType=None -p:DebugSymbols=false -o publish
+
+      - name: Create release archive
+        shell: pwsh
+        run: |
+          Get-ChildItem publish -Recurse -Filter *.pdb | Remove-Item -Force
+          New-Item -ItemType Directory -Force release | Out-Null
+          Compress-Archive -Path publish\* -DestinationPath release/MailStorage-win-x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MailStorage-win-x64
+          path: release/MailStorage-win-x64.zip
+
+      - name: Create GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="build-${GITHUB_SHA::7}"
+          archive="release/MailStorage-win-x64.zip"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$archive" --clobber
+          else
+            gh release create "$tag" "$archive" --target "$GITHUB_SHA" --title "MailStorage $tag" --generate-notes
+          fi
