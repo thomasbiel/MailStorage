@@ -1041,6 +1041,68 @@ test("creates, renames and removes folders while keeping their messages in the a
   await expect(page.getByRole("row", { name: /Garten Plan/ })).toBeVisible();
 });
 
+test("keeps folder and rule forms fixed while only their tables scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 560 });
+  await page.goto("/");
+  await page.evaluate(async () => {
+    for (let index = 0; index < 25; index++) {
+      await fetch("/api/folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: `Ordner ${String(index).padStart(2, "0")}` })
+      });
+    }
+    for (let index = 0; index < 25; index++) {
+      await fetch("/api/rules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `Regel ${String(index).padStart(2, "0")}`,
+          accountId: null,
+          targetFolderId: 1,
+          markAsRead: false,
+          isEnabled: true,
+          conditions: [{ field: "subject", operator: "contains", value: `Betreff ${index}` }]
+        })
+      });
+    }
+  });
+
+  await page.getByRole("button", { name: "Ordner", exact: true }).click();
+  const folderForm = page.locator(".folder-editor");
+  const folderTable = page.locator(".managed-folder-table-wrapper");
+  await expect(folderTable.locator(".managed-folder")).toHaveCount(30);
+  await expect.poll(() => folderTable.evaluate(table => table.scrollHeight > table.clientHeight)).toBe(true);
+  const folderFormTop = (await folderForm.boundingBox())!.y;
+  await folderTable.evaluate(table => { table.scrollTop = table.scrollHeight; });
+  expect(Math.abs((await folderForm.boundingBox())!.y - folderFormTop)).toBeLessThan(1);
+  await expect(folderForm.getByRole("textbox", { name: "Neuer Ordner" })).toBeVisible();
+  const folderCard = await page.locator(".manager-card").evaluate(card => ({
+    overflow: getComputedStyle(card).overflowY,
+    scrollHeight: card.scrollHeight,
+    clientHeight: card.clientHeight
+  }));
+  expect(folderCard.overflow).toBe("hidden");
+  expect(folderCard.scrollHeight).toBeLessThanOrEqual(folderCard.clientHeight + 1);
+
+  await page.getByRole("button", { name: "Regeln", exact: true }).click();
+  const ruleForm = page.locator(".rule-form");
+  const ruleTable = page.locator(".managed-rule-table-wrapper");
+  await expect(ruleTable.locator(".managed-rule")).toHaveCount(25);
+  await expect.poll(() => ruleTable.evaluate(table => table.scrollHeight > table.clientHeight)).toBe(true);
+  const ruleFormTop = (await ruleForm.boundingBox())!.y;
+  await ruleTable.evaluate(table => { table.scrollTop = table.scrollHeight; });
+  expect(Math.abs((await ruleForm.boundingBox())!.y - ruleFormTop)).toBeLessThan(1);
+  await expect(ruleForm.getByRole("textbox", { name: "Regelname" })).toBeVisible();
+  const ruleCard = await page.locator(".manager-card").evaluate(card => ({
+    overflow: getComputedStyle(card).overflowY,
+    scrollHeight: card.scrollHeight,
+    clientHeight: card.clientHeight
+  }));
+  expect(ruleCard.overflow).toBe("hidden");
+  expect(ruleCard.scrollHeight).toBeLessThanOrEqual(ruleCard.clientHeight + 1);
+});
+
 test("configures an optional folder retention limit in a dialog and keeps the trash default", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Ordner", exact: true }).click();
@@ -1316,9 +1378,24 @@ test("creates, toggles, edits and removes folder rules", async ({ page }) => {
   await page.getByLabel("Wert für Bedingung 1").fill("team@example.com");
   await page.getByRole("button", { name: "Regel aktualisieren" }).click();
   await expect(rule).toContainText("team@example.com");
+  let deleteRequests = 0;
+  page.on("request", request => {
+    if (request.method() === "DELETE" && new URL(request.url()).pathname === "/api/rules/1") deleteRequests++;
+  });
   await trigger.click();
   await menu.getByRole("menuitem", { name: "Löschen" }).click();
+  const confirmation = page.locator(".managed-rule-detail");
+  await expect(confirmation).toContainText("Regel „Chef-Mails“ löschen?");
+  await expect(page.locator(".managed-rule")).toHaveCount(1);
+  expect(deleteRequests).toBe(0);
+  await confirmation.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(confirmation).toHaveCount(0);
+
+  await trigger.click();
+  await menu.getByRole("menuitem", { name: "Löschen" }).click();
+  await page.getByRole("button", { name: "Regel löschen", exact: true }).click();
   await expect(page.locator(".managed-rule")).toHaveCount(0);
+  expect(deleteRequests).toBe(1);
   await page.setViewportSize({ width: 390, height: 840 });
   await page.getByRole("button", { name: "Ordner anzeigen" }).click();
   await folder(page, "Inbox").click();

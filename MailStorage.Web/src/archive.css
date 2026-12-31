@@ -443,6 +443,13 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .list-content .secondary-button:hover:not(:disabled) { background: var(--list-hover); }
 .folders-toggle { display: none; }
 .detail-card { padding: 22px; min-height: 0; overflow: auto; }
+.manager-card { display: flex; flex: 1; flex-direction: column; overflow: hidden; }
+.manager-card > mail-folder-manager, .manager-card > mail-rule-manager {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
 .detail-card h2 { overflow-wrap: anywhere; }
 .detail-back { margin-bottom: 4px; }
 .message-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 17px; font-size: 14px; }
@@ -633,7 +640,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 }
 .message-body { border-top: 1px solid var(--line); padding-top: 20px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .message-body a { color: var(--accent); text-underline-offset: .15em; }
-.folder-editor { display: grid; grid-template-columns: max-content minmax(0, 240px) max-content; align-items: center; gap: 8px; margin: 12px 0 18px; }
+.folder-editor { display: grid; flex: none; grid-template-columns: max-content minmax(0, 240px) max-content; align-items: center; gap: 8px; margin: 12px 0 14px; }
 .folder-editor > label { font-size: 14px; font-weight: 650; }
 .folder-form-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .folder-editor input, .folder-form-controls input, .folder-form-controls select {
@@ -644,17 +651,22 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   padding: 5px 9px;
   color: inherit;
 }
+.managed-folder-table-wrapper { flex: 1; min-height: 0; overflow: auto; }
 .managed-folder-table, .managed-rule-table { border-collapse: collapse; }
-.managed-folder-table { width: min(100%, 600px); }
+.managed-folder-table { width: min(100%, 600px); font-size: 13px; }
 .managed-folder-table thead th, .managed-rule-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   padding: 8px 6px;
   border-bottom: 1px solid var(--line);
+  background: #fff;
   color: var(--muted);
   font-size: 13px;
   font-weight: 650;
   text-align: left;
 }
-.managed-folder-table td { padding: 10px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.managed-folder-table td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
 .managed-folder-table th:nth-child(2), .managed-folder-table td:nth-child(2) { width: 100px; }
 .managed-folder-table th:nth-child(3), .managed-folder-table td:nth-child(3) { width: 110px; }
 .managed-folder-table th:last-child, .managed-folder-table td:last-child { width: 1%; text-align: right; white-space: nowrap; }
@@ -671,7 +683,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   transform: translateY(-1px) rotate(45deg);
 }
 .folder-removal { display: grid; gap: 8px; margin-top: 9px; color: #69352d; font-size: 14px; }
-.folder-manager-error { color: #9e3027; }
+.folder-manager-error { flex: none; color: #9e3027; }
 .retention-dialog, .compose-cancel-dialog {
   width: min(420px, calc(100% - 32px));
   padding: 20px;
@@ -700,6 +712,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .retention-dialog-form .folder-form-controls { justify-content: flex-end; }
 .rule-form {
   display: grid;
+  flex: none;
   gap: 10px;
   margin: 12px 0 20px;
   padding: 12px;
@@ -733,7 +746,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .rule-condition-row select { width: auto; flex: 0 1 160px; }
 .rule-condition-row input, .rule-condition-row textarea { flex: 1 1 200px; }
 .rule-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.managed-rule-table-wrapper { overflow-x: auto; }
+.managed-rule-table-wrapper { flex: 1; min-height: 0; overflow: auto; }
 .managed-rule-table { width: 100%; min-width: 39rem; font-size: 13px; }
 .managed-rule-table tbody th, .managed-rule-table td {
   padding: 4px 6px;
@@ -742,6 +755,8 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
+.managed-rule-detail td { padding-top: 0; border-top: 0; vertical-align: top; }
+.rule-removal { margin-top: 6px; }
 .managed-rule-table tbody th { font-weight: 650; }
 .managed-rule-table th:last-child, .managed-rule-table td:last-child {
   width: 1%;
@@ -757,10 +772,10 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   border-bottom: 1px solid currentColor;
   transform: translateY(-1px) rotate(45deg);
 }
-.managed-rule-empty { color: var(--muted); font-size: 14px; margin: 0; }
+.managed-rule-empty { flex: none; color: var(--muted); font-size: 14px; margin: 0; }
 .rule-conditions { margin: 0; padding: 0; list-style: none; }
 .rule-conditions li + li { margin-top: 2px; }
-.rule-manager-error { color: #9e3027; }
+.rule-manager-error { flex: none; color: #9e3027; }
 .account-section { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .account-section legend { margin-bottom: 2px; padding: 0; font-size: 13px; font-weight: 650; color: var(--muted); }
 .account-hint { margin: 0; color: var(--muted); font-size: 12px; }

@@ -219,7 +219,7 @@ export class ArchiveApp extends LitElement {
 
   private renderFolderManager() {
     return html`
-      <section class="detail-card">
+      <section class="detail-card manager-card">
         <mail-folder-manager .folders=${this.folders} @folders-change=${this.foldersChanged}></mail-folder-manager>
       </section>
     `;
@@ -227,7 +227,7 @@ export class ArchiveApp extends LitElement {
 
   private renderRuleManager() {
     return html`
-      <section class="detail-card">
+      <section class="detail-card manager-card">
         <mail-rule-manager .rules=${this.rules} .folders=${this.folders} .accounts=${this.accounts}
           .sourceMessageId=${this.ruleSourceId} @rule-source-clear=${this.clearRuleSource}
           @rules-change=${this.rulesChanged} @rule-executed=${this.ruleExecuted}></mail-rule-manager>

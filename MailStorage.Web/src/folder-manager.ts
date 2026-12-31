@@ -45,19 +45,21 @@ export class FolderManager extends LitElement {
         <button type="submit" class="secondary-button" ?disabled=${this.saving}>Anlegen</button>
       </form>
       ${this.error ? html`<p class="folder-manager-error" role="alert">${this.error}</p>` : nothing}
-      <table class="managed-folder-table" aria-label="Ordner verwalten">
-        <thead>
-          <tr>
-            <th scope="col" aria-sort="ascending">Name</th>
-            <th scope="col">Anzahl</th>
-            <th scope="col">Altersgrenze</th>
-            <th scope="col">Aktionen</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${repeat(sortedFolders, folder => folder.id, folder => this.renderFolder(folder))}
-        </tbody>
-      </table>
+      <div class="managed-folder-table-wrapper">
+        <table class="managed-folder-table" aria-label="Ordner verwalten">
+          <thead>
+            <tr>
+              <th scope="col" aria-sort="ascending">Name</th>
+              <th scope="col">Anzahl</th>
+              <th scope="col">Altersgrenze</th>
+              <th scope="col">Aktionen</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${repeat(sortedFolders, folder => folder.id, folder => this.renderFolder(folder))}
+          </tbody>
+        </table>
+      </div>
       <div class="folder-menu" id="folder-menu" popover="auto" role="menu"
         aria-label=${selected ? `Aktionen für ${selected.name}` : "Ordneraktionen"}
         @toggle=${this.onMenuToggle} @keydown=${this.onMenuKey}>

@@ -36,6 +36,7 @@ export class RuleManager extends LitElement {
   @state() private accessor sourceError = "";
   @state() private accessor saving = false;
   @state() private accessor error = "";
+  @state() private accessor confirmingDelete: number | undefined;
   @state() private accessor selection: { id: number; trigger: HTMLButtonElement } | undefined;
   @query(".rule-menu") private accessor menu!: HTMLElement;
   @query("#rule-source-body") private accessor sourceBody!: HTMLTextAreaElement | null;
@@ -324,6 +325,21 @@ export class RuleManager extends LitElement {
             @click=${(event: MouseEvent) => this.toggleMenu(event, rule.id)}>Aktionen</button>
         </td>
       </tr>
+      ${this.confirmingDelete === rule.id ? html`
+        <tr class="managed-rule-detail">
+          <td colspan="7">
+            <div class="folder-removal rule-removal">
+              <span>Regel „${rule.name}“ löschen?</span>
+              <div class="rule-form-actions">
+                <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
+                  @click=${() => this.deleteRule(rule)}>Regel löschen</button>
+                <button type="button" class="secondary-button" ?disabled=${this.saving}
+                  @click=${() => { this.confirmingDelete = undefined; }}>Abbrechen</button>
+              </div>
+            </div>
+          </td>
+        </tr>
+      ` : nothing}
     `;
   }
 
@@ -335,7 +351,7 @@ export class RuleManager extends LitElement {
       <button type="button" role="menuitem" tabindex="-1" @click=${() => this.executeRule(rule.id)}>Ausführen</button>
       <button type="button" role="menuitem" tabindex="-1" @click=${() => this.editRule(rule)}>Bearbeiten</button>
       <button type="button" role="menuitem" tabindex="-1" class="rule-menu-delete"
-        @click=${() => this.deleteRule(rule)}>Löschen</button>
+        @click=${() => this.confirmDelete(rule)}>Löschen</button>
     `;
   }
 
@@ -374,6 +390,7 @@ export class RuleManager extends LitElement {
   private editRule(rule: MailRule) {
     this.closeMenu();
     this.clearSource();
+    this.confirmingDelete = undefined;
     this.error = "";
     this.draft = ruleToDraft(rule);
     void this.updateComplete.then(() => this.querySelector<HTMLInputElement>("#rule-name")?.focus());
@@ -479,10 +496,18 @@ export class RuleManager extends LitElement {
     });
   }
 
-  private deleteRule(rule: MailRule) {
+  private confirmDelete(rule: MailRule) {
     this.closeMenu();
+    this.error = "";
+    this.confirmingDelete = rule.id;
+    void this.updateComplete.then(() =>
+      this.querySelector<HTMLButtonElement>(".managed-rule-detail .delete-button")?.focus());
+  }
+
+  private deleteRule(rule: MailRule) {
     void this.run(async () => {
       await archiveApi.deleteRule(rule.id);
+      this.confirmingDelete = undefined;
       if (this.draft.id === rule.id) {
         this.draft = emptyRuleDraft();
       }
