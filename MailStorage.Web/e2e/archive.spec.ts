@@ -631,6 +631,35 @@ test("opening a message marks it read and makes only web or mail links clickable
   await expect(hausCount).toHaveText("0 / 2");
 });
 
+test("styles message detail and compose editor for dark mode", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/?folderId=1");
+  await page.getByRole("button", { name: /Garten Plan/ }).click();
+  const detailCard = page.locator(".detail-card");
+  await expect(detailCard).toHaveCSS("background-color", "rgb(24, 43, 36)");
+  await expect(detailCard).toHaveCSS("color", "rgb(240, 248, 243)");
+  const reply = page.getByRole("button", { name: "Antworten", exact: true });
+  await expect(reply).toHaveCSS("background-color", "rgb(34, 55, 46)");
+  await expect(reply).toHaveCSS("color", "rgb(223, 243, 232)");
+  await expect(page.locator(".attachment-sticker").first()).toHaveCSS("background-color", "rgb(33, 55, 46)");
+  await page.getByRole("button", { name: "Formatierte Ansicht", exact: true }).click();
+  await expect(page.locator("iframe.message-html-frame")).toHaveCSS("border-color", "rgb(54, 80, 71)");
+
+  await reply.click();
+  await expect(page.getByRole("heading", { name: "Antworten" })).toBeVisible();
+  const composeCard = page.locator(".detail-card");
+  await expect(composeCard).toHaveCSS("background-color", "rgb(24, 43, 36)");
+  await expect(composeCard).toHaveCSS("color", "rgb(240, 248, 243)");
+  const recipient = page.getByLabel("An", { exact: true });
+  await expect(recipient).toHaveCSS("background-color", "rgb(16, 32, 25)");
+  await expect(recipient).toHaveCSS("color", "rgb(240, 248, 243)");
+  await expect(page.getByLabel("Nachricht", { exact: true })).toHaveCSS("background-color", "rgb(16, 32, 25)");
+  await expect(page.locator(".compose-dropzone")).toHaveCSS("background-color", "rgb(33, 55, 46)");
+  await page.getByRole("button", { name: "Emoji auswählen" }).click();
+  await expect(page.locator(".emoji-picker")).toHaveCSS("background-color", "rgb(24, 43, 36)");
+  await expect(page.locator(".emoji-search")).toHaveCSS("background-color", "rgb(16, 32, 25)");
+});
+
 test("offers reply and forward in the message detail view", async ({ page }) => {
   await page.goto("/?folderId=1");
   await page.getByRole("button", { name: /Garten Plan/ }).click();

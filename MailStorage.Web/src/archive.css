@@ -459,8 +459,10 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .pagination .secondary-button:focus-visible { outline-offset: -2px; }
 .list-content .secondary-button:hover:not(:disabled) { background: var(--list-hover); }
 .folders-toggle { display: none; }
-.detail-card { padding: 22px; min-height: 0; overflow: auto; }
-.settings-card {
+.detail-card {
+  padding: 22px;
+  min-height: 0;
+  overflow: auto;
   border-color: var(--panel-line);
   background: var(--panel-background);
   color: var(--panel-foreground);
@@ -486,11 +488,13 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   width: 100%;
   margin-bottom: 5px;
   padding: 8px 10px;
-  border: 1px solid #d5e0d7;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
-  color: inherit;
+  background: var(--control-background);
+  color: var(--control-color);
   font: inherit;
 }
+.compose-form input::placeholder, .compose-form textarea::placeholder { color: var(--muted); }
 .compose-form textarea { resize: vertical; }
 .compose-form p, .compose-form .detail-actions { margin: 4px 0; }
 .compose-address-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: -1px 0 5px; }
@@ -503,11 +507,11 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   width: min(340px, calc(100vw - 16px));
   max-height: min(430px, calc(100vh - 24px));
   padding: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-line);
   border-radius: 10px;
-  background: #fff;
-  color: #172620;
-  color-scheme: light;
+  background: var(--panel-background);
+  color: var(--panel-foreground);
+  color-scheme: inherit;
   box-shadow: 0 10px 30px #17292333;
   overflow: hidden;
 }
@@ -516,9 +520,10 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   width: 100%;
   margin-bottom: 8px;
   padding: 6px 9px;
-  border: 1px solid #d5e0d7;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
-  color: inherit;
+  background: var(--control-background);
+  color: var(--control-color);
   font: inherit;
   font-size: 13px;
 }
@@ -532,7 +537,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   line-height: 1;
   cursor: pointer;
 }
-.emoji-category:hover, .emoji-category[aria-pressed="true"] { background: #ebf4ed; }
+.emoji-category:hover, .emoji-category[aria-pressed="true"] { background: var(--button-hover); }
 .emoji-grid {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -550,7 +555,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   line-height: 1.2;
   cursor: pointer;
 }
-.emoji-option:hover, .emoji-option:focus-visible { background: #ebf4ed; outline-offset: -2px; }
+.emoji-option:hover, .emoji-option:focus-visible { background: var(--button-hover); outline-offset: -2px; }
 .emoji-empty { margin: 16px 4px; color: var(--muted); font-size: 13px; text-align: center; }
 .compose-attachments { display: grid; gap: 8px; margin: 4px 0; }
 .compose-dropzone {
@@ -559,16 +564,16 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   flex-wrap: wrap;
   gap: 10px;
   padding: 12px;
-  border: 1px dashed #a9bdb0;
+  border: 1px dashed var(--control-border);
   border-radius: 8px;
-  background: #f5f8f6;
+  background: var(--panel-stripe);
   color: var(--muted);
   font-size: 13px;
 }
 .compose-attachments.drag-over .compose-dropzone {
   border-color: var(--accent);
-  background: #e6f2eb;
-  color: #285a47;
+  background: var(--button-hover);
+  color: var(--button-color);
 }
 .compose-file-label { position: relative; cursor: pointer; }
 .compose-file-label input {
@@ -610,14 +615,17 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   gap: 7px;
   max-width: 100%;
   padding: 3px 9px 3px 5px;
-  border: 1px solid #d5e0d7;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
-  background: #f5f8f6;
+  background: var(--panel-stripe);
   color: inherit;
   font-size: 13px;
   text-align: left;
 }
-.attachment-sticker:hover, .attachment-sticker[aria-expanded="true"] { background: #ebf4ed; border-color: #aec8ba; }
+.attachment-sticker:hover, .attachment-sticker[aria-expanded="true"] {
+  background: var(--button-hover);
+  border-color: var(--button-border);
+}
 .attachment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attachment-icon {
   flex: 0 0 16px;
@@ -882,13 +890,14 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .message-menu > button:hover, .message-menu > button:focus-visible,
 .rule-menu > button:hover, .rule-menu > button:focus-visible { background: #ebf4ed; outline-offset: -2px; }
 .folder-menu > .folder-menu-delete, .rule-menu > .rule-menu-delete { color: #9e3027; }
-.settings-card .folder-menu, .settings-card .rule-menu {
+.settings-card .folder-menu, .settings-card .rule-menu, .detail-card .attachment-menu {
   border-color: var(--panel-line);
   background: var(--panel-background);
   color: var(--panel-foreground);
 }
 .settings-card .folder-menu > button:hover:not(:disabled), .settings-card .folder-menu > button:focus-visible,
-.settings-card .rule-menu > button:hover:not(:disabled), .settings-card .rule-menu > button:focus-visible {
+.settings-card .rule-menu > button:hover:not(:disabled), .settings-card .rule-menu > button:focus-visible,
+.detail-card .attachment-menu > a:hover, .detail-card .attachment-menu > a:focus-visible {
   background: var(--button-hover);
 }
 .settings-card .folder-menu > .folder-menu-delete, .settings-card .rule-menu > .rule-menu-delete {
@@ -908,11 +917,12 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
     --search-focus: #30604e;
   }
 
-  .settings-content { background: #0f1c17; }
-  .settings-card {
+  .content:not(.list-content) { background: #0f1c17; }
+  .detail-card, .compose-cancel-dialog {
     color-scheme: dark;
     --line: #365047;
     --muted: #bdcfc5;
+    --accent: #7dd3b0;
     --panel-background: #182b24;
     --panel-foreground: #f0f8f3;
     --panel-line: #365047;
@@ -934,7 +944,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   }
 
   .settings-card .retention-dialog { color-scheme: dark; }
-  .settings-card .folder-menu, .settings-card .rule-menu { color-scheme: dark; }
+  .settings-card .folder-menu, .settings-card .rule-menu, .detail-card .attachment-menu { color-scheme: dark; }
   .settings-card .account-test-icon.ok { background: #254a38; color: #9fe3bd; }
   .settings-card .account-test-icon.failed { background: #4a2723; color: #f2b3ac; }
   .settings-card .account-test-icon.notConfigured { background: #263b32; color: #bdcfc5; }
