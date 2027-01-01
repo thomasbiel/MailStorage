@@ -165,7 +165,8 @@ export class ArchiveApp extends LitElement {
           </mail-folder-list>
         </aside>
         <main class="content ${this.activeId === undefined && !this.managingFolders && !this.managingRules
-          && !this.managingAccounts && !this.composition ? "list-content" : ""}"
+          && !this.managingAccounts && !this.composition ? "list-content" : ""}
+          ${this.managingFolders || this.managingRules || this.managingAccounts ? "settings-content" : ""}"
           aria-label=${this.managingFolders ? "Ordnerverwaltung"
             : this.managingRules ? "Regel-Verwaltung"
               : this.managingAccounts ? "Kontenverwaltung" : "Nachrichten"}>
@@ -220,7 +221,7 @@ export class ArchiveApp extends LitElement {
 
   private renderFolderManager() {
     return html`
-      <section class="detail-card manager-card">
+      <section class="detail-card manager-card settings-card">
         <mail-folder-manager .folders=${this.folders} @folders-change=${this.foldersChanged}></mail-folder-manager>
       </section>
     `;
@@ -228,7 +229,7 @@ export class ArchiveApp extends LitElement {
 
   private renderRuleManager() {
     return html`
-      <section class="detail-card manager-card">
+      <section class="detail-card manager-card settings-card">
         <mail-rule-manager .rules=${this.rules} .folders=${this.folders} .accounts=${this.accounts}
           .sourceMessageId=${this.ruleSourceId} @rule-source-clear=${this.clearRuleSource}
           @rules-change=${this.rulesChanged} @rule-executed=${this.ruleExecuted}></mail-rule-manager>
@@ -238,7 +239,7 @@ export class ArchiveApp extends LitElement {
 
   private renderAccountManager() {
     return html`
-      <section class="detail-card">
+      <section class="detail-card settings-card">
         <mail-account-manager .accounts=${this.accounts}
           @accounts-change=${this.accountsChanged} @account-tested=${this.accountTested}></mail-account-manager>
       </section>

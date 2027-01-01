@@ -1131,6 +1131,69 @@ test("keeps folder and rule forms fixed while only their tables scroll", async (
   expect(ruleCard.scrollHeight).toBeLessThanOrEqual(ruleCard.clientHeight + 1);
 });
 
+test("matches folder and rule row heights and stripes alternating rows", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    for (const name of ["Alpha", "Beta"]) {
+      await fetch("/api/rules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          accountId: null,
+          targetFolderId: 1,
+          markAsRead: false,
+          isEnabled: true,
+          conditions: [{ field: "subject", operator: "contains", value: "x" }]
+        })
+      });
+    }
+  });
+
+  await page.getByRole("button", { name: "Regeln", exact: true }).click();
+  const ruleRows = page.locator(".managed-rule-table .managed-rule");
+  await expect(ruleRows).toHaveCount(2);
+  const ruleHeight = (await ruleRows.first().boundingBox())!.height;
+  const rulePlain = await ruleRows.first().evaluate(row => getComputedStyle(row).backgroundColor);
+  const ruleStriped = await ruleRows.nth(1).evaluate(row => getComputedStyle(row).backgroundColor);
+  expect(ruleStriped).toBe("rgb(247, 250, 248)");
+  expect(rulePlain).not.toBe(ruleStriped);
+
+  await page.getByRole("button", { name: "Ordner", exact: true }).click();
+  const folderRows = page.locator(".managed-folder-table .managed-folder");
+  await expect(folderRows).toHaveCount(5);
+  const folderHeight = (await folderRows.first().boundingBox())!.height;
+  const folderPlain = await folderRows.first().evaluate(row => getComputedStyle(row).backgroundColor);
+  const folderStriped = await folderRows.nth(1).evaluate(row => getComputedStyle(row).backgroundColor);
+  expect(Math.abs(folderHeight - ruleHeight)).toBeLessThanOrEqual(1);
+  expect(folderStriped).toBe("rgb(247, 250, 248)");
+  expect(folderPlain).not.toBe(folderStriped);
+});
+
+test("styles all settings views for dark mode and stripes account rows", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  const card = page.locator(".settings-card");
+
+  await page.getByRole("button", { name: "Ordner", exact: true }).click();
+  await expect(card).toHaveCSS("background-color", "rgb(24, 43, 36)");
+  await expect(card).toHaveCSS("color", "rgb(240, 248, 243)");
+  await expect(page.getByRole("textbox", { name: "Neuer Ordner" })).toHaveCSS("background-color", "rgb(16, 32, 25)");
+  await expect(page.locator(".managed-folder").nth(1)).toHaveCSS("background-color", "rgb(33, 55, 46)");
+
+  await page.getByRole("button", { name: "Regeln", exact: true }).click();
+  await expect(card).toHaveCSS("background-color", "rgb(24, 43, 36)");
+  await expect(page.getByRole("textbox", { name: "Regelname" })).toHaveCSS("background-color", "rgb(16, 32, 25)");
+  await expect(page.locator(".managed-rule-empty")).toHaveCSS("color", "rgb(189, 207, 197)");
+
+  await page.getByRole("button", { name: "Konten", exact: true }).click();
+  await expect(card).toHaveCSS("background-color", "rgb(24, 43, 36)");
+  const accounts = page.locator(".managed-account");
+  await expect(accounts.nth(1)).toHaveCSS("background-color", "rgb(33, 55, 46)");
+  await expect(page.getByRole("button", { name: 'Konto "Privat" bearbeiten' }))
+    .toHaveCSS("background-color", "rgb(34, 55, 46)");
+});
+
 test("configures an optional folder retention limit in a dialog and keeps the trash default", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Ordner", exact: true }).click();

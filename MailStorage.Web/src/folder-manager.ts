@@ -56,7 +56,7 @@ export class FolderManager extends LitElement {
             </tr>
           </thead>
           <tbody>
-            ${repeat(sortedFolders, folder => folder.id, folder => this.renderFolder(folder))}
+            ${repeat(sortedFolders, folder => folder.id, (folder, index) => this.renderFolder(folder, index))}
           </tbody>
         </table>
       </div>
@@ -71,11 +71,11 @@ export class FolderManager extends LitElement {
     `;
   }
 
-  private renderFolder(folder: ArchiveFolder) {
+  private renderFolder(folder: ArchiveFolder, index: number) {
     const id = folder.id;
     if (this.editing === id) {
       return html`
-        <tr class="managed-folder">
+        <tr class="managed-folder" ?data-striped=${index % 2 === 1}>
           <td colspan="4">
             <form class="folder-form-controls" @submit=${(event: SubmitEvent) => this.rename(event, id)}>
               <label class="sr-only" for="edit-folder">Name für ${folder.name}</label>
@@ -90,7 +90,7 @@ export class FolderManager extends LitElement {
     }
 
     return html`
-      <tr class="managed-folder">
+      <tr class="managed-folder" ?data-striped=${index % 2 === 1}>
         <td class="managed-folder-name-cell">
           <span class="managed-folder-name">${folder.name}</span>
         </td>

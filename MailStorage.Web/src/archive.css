@@ -12,6 +12,21 @@
   --list-hover: #263d33;
   --list-text: #f0f8f3;
   --list-muted: #bdcfc5;
+  --panel-background: #fff;
+  --panel-foreground: #172620;
+  --panel-line: #e2e8e1;
+  --panel-stripe: #f7faf8;
+  --control-background: #fff;
+  --control-border: #d5e0d7;
+  --control-color: #172620;
+  --button-background: #fff;
+  --button-color: #285a47;
+  --button-border: #d5e0d7;
+  --button-hover: #ebf4ed;
+  --danger-color: #9e3027;
+  --danger-border: #edceca;
+  --danger-hover: #fff0ed;
+  --removal-color: #69352d;
 }
 
 * { box-sizing: border-box; }
@@ -428,23 +443,28 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .pagination-buttons { flex-wrap: nowrap; gap: 4px; }
 .secondary-button, .detail-actions select {
   display: inline-block;
-  border: 1px solid #d5e0d7;
+  border: 1px solid var(--button-border);
   border-radius: 6px;
   padding: 6px 10px;
-  background: #fff;
-  color: #285a47;
+  background: var(--button-background);
+  color: var(--button-color);
   text-decoration: none;
   font-size: 13px;
 }
-.secondary-button:hover:not(:disabled), .detail-actions select:hover { background: #ebf4ed; }
-.secondary-button.delete-button { border-color: #edceca; color: #9e3027; }
-.secondary-button.delete-button:hover:not(:disabled) { background: #fff0ed; }
+.secondary-button:hover:not(:disabled), .detail-actions select:hover { background: var(--button-hover); }
+.secondary-button.delete-button { border-color: var(--danger-border); color: var(--danger-color); }
+.secondary-button.delete-button:hover:not(:disabled) { background: var(--danger-hover); }
 .list-content .secondary-button { padding: 4px 9px; border-color: var(--list-border); background: var(--list-header); color: var(--list-text); }
 .pagination .secondary-button { min-height: 24px; padding: 0 6px; }
 .pagination .secondary-button:focus-visible { outline-offset: -2px; }
 .list-content .secondary-button:hover:not(:disabled) { background: var(--list-hover); }
 .folders-toggle { display: none; }
 .detail-card { padding: 22px; min-height: 0; overflow: auto; }
+.settings-card {
+  border-color: var(--panel-line);
+  background: var(--panel-background);
+  color: var(--panel-foreground);
+}
 .manager-card { display: flex; flex: 1; flex-direction: column; overflow: hidden; }
 .manager-card > mail-folder-manager, .manager-card > mail-rule-manager {
   display: flex;
@@ -650,10 +670,11 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .folder-editor input, .folder-form-controls input, .folder-form-controls select {
   min-width: 0;
   width: min(100%, 240px);
-  border: 1px solid #d5e0d7;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   padding: 5px 9px;
-  color: inherit;
+  background: var(--control-background);
+  color: var(--control-color);
 }
 .managed-folder-table-wrapper { flex: 1; min-height: 0; overflow: auto; }
 .managed-folder-table, .managed-rule-table { border-collapse: collapse; }
@@ -664,20 +685,23 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   z-index: 1;
   padding: 8px 6px;
   border-bottom: 1px solid var(--line);
-  background: #fff;
+  background: var(--panel-background);
   color: var(--muted);
   font-size: 13px;
   font-weight: 650;
   text-align: left;
 }
 .managed-folder-table td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.managed-folder-table tbody tr[data-striped], .managed-rule-table tbody tr[data-striped] {
+  background: var(--panel-stripe);
+}
 .managed-folder-table th:nth-child(2), .managed-folder-table td:nth-child(2) { width: 100px; }
 .managed-folder-table th:nth-child(3), .managed-folder-table td:nth-child(3) { width: 110px; }
 .managed-folder-table th:last-child, .managed-folder-table td:last-child { width: 1%; text-align: right; white-space: nowrap; }
 .managed-folder-name { display: block; min-width: 0; overflow-wrap: anywhere; }
 .managed-folder-retention, .managed-folder-count { color: var(--muted); font-size: 13px; }
 .managed-folder-detail td { padding-top: 0; border-top: 0; vertical-align: top; }
-.folder-menu-trigger { display: inline-flex; align-items: center; gap: 7px; }
+.folder-menu-trigger { display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px; }
 .folder-menu-trigger::after {
   content: "";
   width: 5px;
@@ -686,15 +710,15 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   border-bottom: 1px solid currentColor;
   transform: translateY(-1px) rotate(45deg);
 }
-.folder-removal { display: grid; gap: 8px; margin-top: 9px; color: #69352d; font-size: 14px; }
-.folder-manager-error { flex: none; color: #9e3027; }
+.folder-removal { display: grid; gap: 8px; margin-top: 9px; color: var(--removal-color); font-size: 14px; }
+.folder-manager-error { flex: none; color: var(--danger-color); }
 .retention-dialog, .compose-cancel-dialog {
   width: min(420px, calc(100% - 32px));
   padding: 20px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-line);
   border-radius: 10px;
-  background: #fff;
-  color: #172620;
+  background: var(--panel-background);
+  color: var(--panel-foreground);
   color-scheme: light;
   box-shadow: 0 16px 40px #17292333;
 }
@@ -705,10 +729,11 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .retention-dialog-form label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
 .retention-dialog-form input {
   width: 100%;
-  border: 1px solid #d5e0d7;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   padding: 7px 9px;
-  color: inherit;
+  background: var(--control-background);
+  color: var(--control-color);
   font: inherit;
 }
 .retention-hint { margin: 0; color: var(--muted); font-size: 12px; }
@@ -732,11 +757,11 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .rule-form input:not([type="checkbox"]), .rule-form select, .rule-form textarea {
   min-width: 0;
   width: 100%;
-  border: 1px solid #d5e0d7;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   padding: 5px 9px;
-  color: inherit;
-  background: #fff;
+  color: var(--control-color);
+  background: var(--control-background);
 }
 .rule-form textarea { resize: vertical; font: inherit; }
 .rule-source { display: grid; gap: 8px; }
@@ -779,13 +804,14 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .managed-rule-empty { flex: none; color: var(--muted); font-size: 14px; margin: 0; }
 .rule-conditions { margin: 0; padding: 0; list-style: none; }
 .rule-conditions li + li { margin-top: 2px; }
-.rule-manager-error { flex: none; color: #9e3027; }
+.rule-manager-error { flex: none; color: var(--danger-color); }
 .account-section { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .account-section legend { margin-bottom: 2px; padding: 0; font-size: 13px; font-weight: 650; color: var(--muted); }
 .account-hint { margin: 0; color: var(--muted); font-size: 12px; }
-.account-list-heading { margin: 18px 0 6px; font-size: 15px; }
+.account-list-heading { margin: 18px 0 6px; padding-inline: 6px; font-size: 15px; }
 .managed-accounts { margin: 0; padding: 0; list-style: none; }
-.managed-account { display: grid; gap: 7px; padding: 12px 0; border-top: 1px solid var(--line); }
+.managed-account { display: grid; gap: 7px; padding: 8px 6px; border-top: 1px solid var(--line); }
+.managed-account:nth-child(even) { background: var(--panel-stripe); }
 .managed-account-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .managed-account-name { font-weight: 650; overflow-wrap: anywhere; }
 .managed-account-meta { color: var(--muted); font-size: 13px; }
@@ -834,6 +860,18 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .message-menu > button:hover, .message-menu > button:focus-visible,
 .rule-menu > button:hover, .rule-menu > button:focus-visible { background: #ebf4ed; outline-offset: -2px; }
 .folder-menu > .folder-menu-delete, .rule-menu > .rule-menu-delete { color: #9e3027; }
+.settings-card .folder-menu, .settings-card .rule-menu {
+  border-color: var(--panel-line);
+  background: var(--panel-background);
+  color: var(--panel-foreground);
+}
+.settings-card .folder-menu > button:hover:not(:disabled), .settings-card .folder-menu > button:focus-visible,
+.settings-card .rule-menu > button:hover:not(:disabled), .settings-card .rule-menu > button:focus-visible {
+  background: var(--button-hover);
+}
+.settings-card .folder-menu > .folder-menu-delete, .settings-card .rule-menu > .rule-menu-delete {
+  color: var(--danger-color);
+}
 
 @media (prefers-color-scheme: dark) {
   .app-bar {
@@ -847,6 +885,38 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
     --search-muted: #b6c8bd;
     --search-focus: #30604e;
   }
+
+  .settings-content { background: #0f1c17; }
+  .settings-card {
+    color-scheme: dark;
+    --line: #365047;
+    --muted: #bdcfc5;
+    --panel-background: #182b24;
+    --panel-foreground: #f0f8f3;
+    --panel-line: #365047;
+    --panel-stripe: #21372e;
+    --control-background: #102019;
+    --control-border: #436456;
+    --control-color: #f0f8f3;
+    --button-background: #22372e;
+    --button-color: #dff3e8;
+    --button-border: #436456;
+    --button-hover: #2b5142;
+    --danger-color: #f2b3ac;
+    --danger-border: #6f3d38;
+    --danger-hover: #3a2522;
+    --removal-color: #f2b3ac;
+    background: var(--panel-background);
+    border-color: var(--panel-line);
+    color: var(--panel-foreground);
+  }
+
+  .settings-card .retention-dialog { color-scheme: dark; }
+  .settings-card .folder-menu, .settings-card .rule-menu { color-scheme: dark; }
+  .settings-card .account-test-icon.ok { background: #254a38; color: #9fe3bd; }
+  .settings-card .account-test-icon.failed { background: #4a2723; color: #f2b3ac; }
+  .settings-card .account-test-icon.notConfigured { background: #263b32; color: #bdcfc5; }
+  .settings-card .account-test-icon.testing { background: #2b5142; color: #dff3e8; }
 }
 
 @media (max-width: 760px) {

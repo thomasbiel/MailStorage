@@ -297,17 +297,17 @@ export class RuleManager extends LitElement {
             </tr>
           </thead>
           <tbody>
-            ${repeat(sortedRules, rule => rule.id, rule => this.renderRule(rule))}
+            ${repeat(sortedRules, rule => rule.id, (rule, index) => this.renderRule(rule, index))}
           </tbody>
         </table>
       </div>
     `;
   }
 
-  private renderRule(rule: MailRule) {
+  private renderRule(rule: MailRule, index: number) {
     const account = this.accounts.find(candidate => candidate.id === rule.accountId);
     return html`
-      <tr class="managed-rule">
+      <tr class="managed-rule" ?data-striped=${index % 2 === 1}>
         <th scope="row">${rule.name}</th>
         <td>${rule.isEnabled ? "Aktiv" : "Deaktiviert"}</td>
         <td>
