@@ -11,22 +11,27 @@ internal static class ArchiveEventStream
     public static async Task StreamAsync(
         HttpContext context,
         ArchiveChangeNotifier notifier,
+        IHostApplicationLifetime lifetime,
         CancellationToken cancellationToken)
     {
         ConfigureResponse(context.Response);
         using var subscription = notifier.Subscribe();
+        using var streamCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            lifetime.ApplicationStopping);
+        var streamToken = streamCancellation.Token;
         try
         {
-            await WriteAsync(context.Response, RetryDirective, cancellationToken);
-            while (!cancellationToken.IsCancellationRequested)
+            await WriteAsync(context.Response, RetryDirective, streamToken);
+            while (!streamToken.IsCancellationRequested)
             {
-                if (await WaitForMessagesChangedAsync(subscription, cancellationToken))
+                if (await WaitForMessagesChangedAsync(subscription, streamToken))
                 {
-                    await WriteAsync(context.Response, MessagesChangedEvent, cancellationToken);
+                    await WriteAsync(context.Response, MessagesChangedEvent, streamToken);
                 }
                 else
                 {
-                    await WriteAsync(context.Response, KeepAliveComment, cancellationToken);
+                    await WriteAsync(context.Response, KeepAliveComment, streamToken);
                 }
             }
         }
