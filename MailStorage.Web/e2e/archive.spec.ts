@@ -627,6 +627,7 @@ test("offers reply and forward in the message detail view", async ({ page }) => 
   const reply = page.getByRole("button", { name: "Antworten", exact: true });
   await expect(reply).toBeVisible();
   await expect(reply.locator("svg.button-icon")).toBeVisible();
+  await expect(reply.locator("svg.button-icon path").first()).toHaveJSProperty("namespaceURI", "http://www.w3.org/2000/svg");
   const forward = page.getByRole("button", { name: "Weiterleiten", exact: true });
   await expect(forward).toBeVisible();
   await expect(forward.locator("svg.button-icon")).toBeVisible();
