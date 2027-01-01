@@ -672,6 +672,24 @@ test("styles message detail and compose editor for dark mode", async ({ page }) 
   await expect(page.locator(".emoji-search")).toHaveCSS("background-color", "rgb(16, 32, 25)");
 });
 
+test("moves a message to another folder from the detail action menu", async ({ page }) => {
+  await page.goto("/?folder=Haus");
+  await page.getByRole("button", { name: /Garten Plan/ }).click();
+  const move = page.getByRole("button", { name: "In Ordner verschieben", exact: true });
+  await expect(move).toHaveAttribute("title", "In Ordner verschieben");
+  await expect(move.locator("svg.button-icon")).toBeVisible();
+  await move.click();
+  const menu = page.getByRole("menu", { name: "In Ordner verschieben" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText(["Inbox", "Ebay", "Gesendet"]);
+  const moved = page.waitForRequest(request =>
+    request.method() === "PUT" && request.url().endsWith("/api/messages/1/folder"));
+  await menu.getByRole("menuitem", { name: "Ebay", exact: true }).click();
+  expect((await moved).postDataJSON()).toEqual({ folderId: 2 });
+  await expect(menu).toBeHidden();
+  await expect(move).toBeFocused();
+});
+
 test("fills formatted content to the bottom for messages without attachments", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 600 });
   await page.goto("/?folder=Haus");
@@ -758,7 +776,8 @@ test("uses a message row menu to change read status and compose reply and forwar
   await expect(page.getByLabel("An", { exact: true })).toHaveValue("antwort@example.test");
   await expect(page.getByLabel("Betreff")).toHaveValue("Re: Garten Plan");
   await expect(page.getByLabel("Nachricht", { exact: true })).toHaveValue("\n\n> Beispiel");
-  await page.getByRole("button", { name: /Zur Nachrichtenliste/ }).click();
+  await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await page.getByRole("button", { name: "Verwerfen", exact: true }).click();
   await expect(subject).toHaveCSS("font-weight", "650");
 
   await subject.press("Shift+F10");

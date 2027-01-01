@@ -927,7 +927,7 @@ mail-attachment-list { display: inline-flex; }
 .account-test-icon.failed { background: #f8dfdc; color: #9e3027; }
 .account-test-icon.notConfigured { background: #eef1ee; color: #617268; }
 .account-test-icon.testing { background: #e8f0ec; color: #285a47; }
-.folder-menu, .attachment-menu, .message-menu, .rule-menu {
+.folder-menu, .attachment-menu, .move-menu, .message-menu, .rule-menu {
   position: fixed;
   z-index: 4;
   min-width: 154px;
@@ -937,10 +937,11 @@ mail-attachment-list { display: inline-flex; }
   background: #fff;
   box-shadow: 0 6px 22px #17292322;
 }
-.folder-menu, .attachment-menu, .message-menu, .rule-menu { inset: auto; margin: 0; }
-.folder-menu, .message-menu, .rule-menu { color-scheme: light; color: #172620; }
-.folder-menu:popover-open, .attachment-menu:popover-open, .message-menu:popover-open, .rule-menu:popover-open { display: grid; }
-.folder-menu > button, .attachment-menu > a, .message-menu > button, .rule-menu > button {
+.folder-menu, .attachment-menu, .move-menu, .message-menu, .rule-menu { inset: auto; margin: 0; }
+.folder-menu, .move-menu, .message-menu, .rule-menu { color-scheme: light; color: #172620; }
+.folder-menu:popover-open, .attachment-menu:popover-open, .move-menu:popover-open, .message-menu:popover-open,
+.rule-menu:popover-open { display: grid; }
+.folder-menu > button, .attachment-menu > a, .move-menu > button, .message-menu > button, .rule-menu > button {
   border: none;
   border-radius: 4px;
   background: transparent;
@@ -952,6 +953,7 @@ mail-attachment-list { display: inline-flex; }
 }
 .folder-menu > button:hover:not(:disabled), .folder-menu > button:focus-visible,
 .attachment-menu > a:hover, .attachment-menu > a:focus-visible,
+.move-menu > button:hover:not(:disabled), .move-menu > button:focus-visible,
 .message-menu > button:hover, .message-menu > button:focus-visible,
 .rule-menu > button:hover, .rule-menu > button:focus-visible { background: #ebf4ed; outline-offset: -2px; }
 .folder-menu > .folder-menu-delete, .rule-menu > .rule-menu-delete { color: #9e3027; }
@@ -961,16 +963,22 @@ mail-attachment-list { display: inline-flex; }
   max-height: min(420px, calc(100vh - 16px));
   overflow-y: auto;
 }
+.move-menu {
+  min-width: 200px;
+  max-height: min(420px, calc(100vh - 16px));
+  overflow-y: auto;
+}
 .attachment-menu > a { display: flex; align-items: center; gap: 8px; }
 .attachment-menu-separator { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
-.settings-card .folder-menu, .settings-card .rule-menu, .detail-card .attachment-menu {
+.settings-card .folder-menu, .settings-card .rule-menu, .detail-card .attachment-menu, .detail-card .move-menu {
   border-color: var(--panel-line);
   background: var(--panel-background);
   color: var(--panel-foreground);
 }
 .settings-card .folder-menu > button:hover:not(:disabled), .settings-card .folder-menu > button:focus-visible,
 .settings-card .rule-menu > button:hover:not(:disabled), .settings-card .rule-menu > button:focus-visible,
-.detail-card .attachment-menu > a:hover, .detail-card .attachment-menu > a:focus-visible {
+.detail-card .attachment-menu > a:hover, .detail-card .attachment-menu > a:focus-visible,
+.detail-card .move-menu > button:hover:not(:disabled), .detail-card .move-menu > button:focus-visible {
   background: var(--button-hover);
 }
 .settings-card .folder-menu > .folder-menu-delete, .settings-card .rule-menu > .rule-menu-delete {
@@ -1017,7 +1025,8 @@ mail-attachment-list { display: inline-flex; }
   }
 
   .settings-card .retention-dialog { color-scheme: dark; }
-  .settings-card .folder-menu, .settings-card .rule-menu, .detail-card .attachment-menu { color-scheme: dark; }
+  .settings-card .folder-menu, .settings-card .rule-menu, .detail-card .attachment-menu,
+  .detail-card .move-menu { color-scheme: dark; }
   .settings-card .account-test-icon.ok { background: #254a38; color: #9fe3bd; }
   .settings-card .account-test-icon.failed { background: #4a2723; color: #f2b3ac; }
   .settings-card .account-test-icon.notConfigured { background: #263b32; color: #bdcfc5; }

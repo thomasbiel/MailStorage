@@ -22,7 +22,10 @@ import "./attachment-list";
 import "./emoji-picker";
 import type { EmojiPicker } from "./emoji-picker";
 import type { FolderChange } from "./folder-manager";
-import { backIcon, downloadIcon, forwardIcon, refreshIcon, replyIcon, textIcon, trashIcon, viewIcon } from "./icons";
+import { handleContextMenuKey, showContextMenu } from "./context-menu";
+import {
+  backIcon, downloadIcon, folderMoveIcon, forwardIcon, refreshIcon, replyIcon, textIcon, trashIcon, viewIcon
+} from "./icons";
 import { formatMailSize, isLargeMailSize } from "./mail-size";
 import { DEFAULT_PAGE_SIZE, fitMessagePage } from "./mail-paging";
 import { splitMessageLinks } from "./message-links";
@@ -57,6 +60,7 @@ export class ArchiveApp extends LitElement {
   @state() private accessor showFolders = false;
   @state() private accessor movingToTrash = new Set<number>();
   @state() private accessor detailHtmlView = true;
+  @state() private accessor moveMenuOpen = false;
   @state() private accessor managingFolders = false;
   @state() private accessor managingRules = false;
   @state() private accessor managingAccounts = false;
@@ -75,6 +79,7 @@ export class ArchiveApp extends LitElement {
   @state() private accessor showBcc = false;
   @query(".compose-cancel-dialog") private accessor composeCancelDialog!: HTMLDialogElement;
   @query("mail-emoji-picker") private accessor emojiPicker!: EmojiPicker;
+  @query(".move-menu") private accessor moveMenu!: HTMLElement;
   private foldersRequest?: AbortController;
   private listRequest?: AbortController;
   private detailRequest?: AbortController;
@@ -378,9 +383,6 @@ export class ArchiveApp extends LitElement {
               <button type="submit" class="secondary-button" ?disabled=${this.sending || !draft.canSend}>Senden</button>
               <button type="button" class="secondary-button" ?disabled=${this.sending}
                 @click=${this.requestCancelCompose}>Abbrechen</button>
-              <button type="button" class="secondary-button detail-action icon-button" title="Zur Nachrichtenliste"
-                aria-label="Zur Nachrichtenliste" ?disabled=${this.sending}
-                @click=${this.closeCompose}>${backIcon}</button>
             </div>
           </form>
           <mail-emoji-picker @emoji-select=${this.insertEmoji}></mail-emoji-picker>
@@ -681,6 +683,9 @@ export class ArchiveApp extends LitElement {
   private renderDetail() {
     const detail = this.detail;
     const size = detail?.message.sizeBytes;
+    const moveTargets = detail
+      ? this.folders.filter(folder => folder.type !== "trash" && folder.id !== detail.folderId)
+      : [];
     return html`
       <section class="detail-card detail-view-card">
         ${detail ? html`
@@ -727,15 +732,19 @@ export class ArchiveApp extends LitElement {
                 ${this.detailHtmlView ? textIcon : viewIcon}
               </button>
               ${this.renderAttachments(detail)}
-              <label>
-                  <span class="sr-only">In Ordner verschieben</span>
-                  <select aria-label="In Ordner verschieben" title="In Ordner verschieben" @change=${this.moveFromSelect}>
-                    <option value="">In Ordner verschieben</option>
-                    ${this.folders.filter(folder => folder.type !== "trash" && folder.id !== detail.folderId).map(folder => html`
-                      <option value=${folder.id}>${folder.name}</option>
-                    `)}
-                  </select>
-              </label>
+              <button type="button" class="secondary-button detail-action icon-button move-menu-trigger"
+                title="In Ordner verschieben" aria-label="In Ordner verschieben" aria-haspopup="menu"
+                aria-expanded=${this.moveMenuOpen} aria-controls="move-menu" ?disabled=${moveTargets.length === 0}
+                @click=${this.toggleMoveMenu}>
+                ${folderMoveIcon}
+              </button>
+              <div class="move-menu" id="move-menu" popover="auto" role="menu" aria-label="In Ordner verschieben"
+                @toggle=${this.onMoveMenuToggle} @keydown=${this.onMoveMenuKey}>
+                ${moveTargets.map(folder => html`
+                  <button type="button" role="menuitem" tabindex="-1"
+                    @click=${() => this.moveFromMenu(folder)}>${folder.name}</button>
+                `)}
+              </div>
               ${detail.folderType === "trash" ? nothing : html`
                 <button class="secondary-button delete-button detail-action icon-button" title="Löschen"
                   aria-label="Löschen" ?disabled=${this.movingToTrash.has(detail.message.id)}
@@ -1096,13 +1105,38 @@ export class ArchiveApp extends LitElement {
     }
   }
 
-  private moveFromSelect(event: Event) {
-    const select = event.currentTarget as HTMLSelectElement;
-    const target = this.folders.find(folder => folder.id === Number(select.value));
-    if (this.activeId !== undefined && target) {
-      void this.moveToFolder(this.activeId, target);
+  private toggleMoveMenu(event: MouseEvent) {
+    event.preventDefault();
+    if (this.moveMenu.matches(":popover-open")) {
+      this.closeMoveMenu();
+      return;
     }
-    select.value = "";
+
+    this.moveMenuOpen = true;
+    showContextMenu(this.moveMenu, event.currentTarget as HTMLElement, event, "end");
+  }
+
+  private onMoveMenuToggle(event: ToggleEvent) {
+    if (event.newState === "closed" && !this.moveMenu.matches(":popover-open")) {
+      this.moveMenuOpen = false;
+    }
+  }
+
+  private onMoveMenuKey(event: KeyboardEvent) {
+    handleContextMenuKey(event, () => this.closeMoveMenu());
+  }
+
+  private closeMoveMenu() {
+    this.moveMenu.hidePopover();
+    this.moveMenuOpen = false;
+    this.querySelector<HTMLElement>(".move-menu-trigger")?.focus({ preventScroll: true });
+  }
+
+  private moveFromMenu(folder: ArchiveFolder) {
+    this.closeMoveMenu();
+    if (this.activeId !== undefined) {
+      void this.moveToFolder(this.activeId, folder);
+    }
   }
 
   private async moveToFolder(id: number, folder: ArchiveFolder) {
