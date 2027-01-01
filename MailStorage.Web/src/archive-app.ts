@@ -734,8 +734,8 @@ export class ArchiveApp extends LitElement {
               ${this.renderAttachments(detail)}
               <button type="button" class="secondary-button detail-action icon-button move-menu-trigger"
                 title="In Ordner verschieben" aria-label="In Ordner verschieben" aria-haspopup="menu"
-                aria-expanded=${this.moveMenuOpen} aria-controls="move-menu" ?disabled=${moveTargets.length === 0}
-                @click=${this.toggleMoveMenu}>
+                aria-expanded=${this.moveMenuOpen} aria-controls="move-menu" popovertarget="move-menu"
+                ?disabled=${moveTargets.length === 0}>
                 ${folderMoveIcon}
               </button>
               <div class="move-menu" id="move-menu" popover="auto" role="menu" aria-label="In Ordner verschieben"
@@ -1105,20 +1105,16 @@ export class ArchiveApp extends LitElement {
     }
   }
 
-  private toggleMoveMenu(event: MouseEvent) {
-    event.preventDefault();
-    if (this.moveMenu.matches(":popover-open")) {
-      this.closeMoveMenu();
+  private onMoveMenuToggle(event: ToggleEvent) {
+    if (event.newState === "closed") {
+      this.moveMenuOpen = false;
       return;
     }
 
     this.moveMenuOpen = true;
-    showContextMenu(this.moveMenu, event.currentTarget as HTMLElement, event, "end");
-  }
-
-  private onMoveMenuToggle(event: ToggleEvent) {
-    if (event.newState === "closed" && !this.moveMenu.matches(":popover-open")) {
-      this.moveMenuOpen = false;
+    const trigger = this.querySelector<HTMLElement>(".move-menu-trigger");
+    if (trigger) {
+      showContextMenu(this.moveMenu, trigger, new MouseEvent("click"), "end");
     }
   }
 

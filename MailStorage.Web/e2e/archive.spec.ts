@@ -513,6 +513,10 @@ test("shows attachments in a dropdown and opens files or saves all as ZIP", asyn
   await trigger.click();
   const menu = page.getByRole("menu", { name: "Anhänge" });
   await expect(menu).toBeVisible();
+  await trigger.click();
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await expect(menu).toBeVisible();
   const items = menu.getByRole("menuitem");
   await expect(items).toHaveCount(testAttachments.length + 1);
   await expect(items.last()).toHaveText("Alle als ZIP speichern");
@@ -682,6 +686,10 @@ test("moves a message to another folder from the detail action menu", async ({ p
   const menu = page.getByRole("menu", { name: "In Ordner verschieben" });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem")).toHaveText(["Inbox", "Ebay", "Gesendet"]);
+  await move.click();
+  await expect(menu).toBeHidden();
+  await move.click();
+  await expect(menu).toBeVisible();
   const moved = page.waitForRequest(request =>
     request.method() === "PUT" && request.url().endsWith("/api/messages/1/folder"));
   await menu.getByRole("menuitem", { name: "Ebay", exact: true }).click();

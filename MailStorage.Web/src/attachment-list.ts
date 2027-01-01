@@ -55,7 +55,7 @@ export class AttachmentList extends LitElement {
     return html`
       <button type="button" class="secondary-button detail-action icon-button attachment-trigger"
         title="Anhänge" aria-label="Anhänge" aria-haspopup="menu" aria-expanded=${this.open}
-        aria-controls="attachment-menu" @click=${this.toggleMenu}>
+        aria-controls="attachment-menu" popovertarget="attachment-menu">
         ${attachmentIcon}
       </button>
       <div class="attachment-menu" id="attachment-menu" popover="auto" role="menu" aria-label="Anhänge"
@@ -75,20 +75,16 @@ export class AttachmentList extends LitElement {
     `;
   }
 
-  private toggleMenu(event: MouseEvent) {
-    event.preventDefault();
-    if (this.menu.matches(":popover-open")) {
-      this.closeMenu();
+  private onMenuToggle(event: ToggleEvent) {
+    if (event.newState === "closed") {
+      this.open = false;
       return;
     }
 
     this.open = true;
-    showContextMenu(this.menu, event.currentTarget as HTMLElement, event, "end");
-  }
-
-  private onMenuToggle(event: ToggleEvent) {
-    if (event.newState === "closed" && !this.menu.matches(":popover-open")) {
-      this.open = false;
+    const trigger = this.querySelector<HTMLElement>(".attachment-trigger");
+    if (trigger) {
+      showContextMenu(this.menu, trigger, new MouseEvent("click"), "end");
     }
   }
 
