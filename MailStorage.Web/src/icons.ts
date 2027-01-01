@@ -46,3 +46,18 @@ export const refreshIcon = html`
     <path d="M21 3v6h-6"></path>
   </svg>
 `;
+export const viewIcon = html`
+  <svg class="button-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
+    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+    <circle cx="12" cy="12" r="3"></circle>
+  </svg>
+`;
+export const textIcon = html`
+  <svg class="button-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
+    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 6h16"></path>
+    <path d="M4 12h16"></path>
+    <path d="M4 18h10"></path>
+  </svg>
+`;

@@ -45,6 +45,7 @@ internal static class ArchiveEndpoints
             archive.GetOriginal(id) is { } mime
                 ? Results.File(mime, "message/rfc822", $"message-{id}.eml")
                 : Results.NotFound());
+        api.MapGet("/messages/{id:long}/html", RenderMessageHtml);
 
         api.MapArchiveAttachments();
         api.MapArchiveCompose();
@@ -63,6 +64,22 @@ internal static class ArchiveEndpoints
 
         api.MapPut("/messages/{id:long}/trash", (long id, ArchiveQueries archive) =>
             archive.MoveToTrash(id) ? Results.NoContent() : Results.NotFound());
+    }
+
+    private static IResult RenderMessageHtml(
+        long id,
+        ArchiveQueries archive,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (archive.GetMessageDocument(id) is not { } document)
+        {
+            return Results.NotFound();
+        }
+
+        context.Response.Headers["Content-Security-Policy"] = ArchiveMessageHtmlView.ContentSecurityPolicy;
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        return Results.Content(ArchiveMessageHtmlView.Render(document, cancellationToken), "text/html; charset=utf-8");
     }
 
     private static IResult MoveMessages(MessageFolderMove move, ArchiveQueries archive)

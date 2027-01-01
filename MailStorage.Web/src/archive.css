@@ -663,6 +663,14 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   --file-color: #645080;
 }
 .message-body { border-top: 1px solid var(--line); padding-top: 20px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.message-html-frame {
+  display: block;
+  width: 100%;
+  height: clamp(420px, 65vh, 760px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
 .message-body a { color: var(--accent); text-underline-offset: .15em; }
 .folder-editor { display: grid; flex: none; grid-template-columns: max-content minmax(0, 240px) max-content; align-items: center; gap: 8px; margin: 12px 0 14px; }
 .folder-editor > label { font-size: 14px; font-weight: 650; }

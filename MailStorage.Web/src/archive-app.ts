@@ -22,7 +22,7 @@ import "./attachment-list";
 import "./emoji-picker";
 import type { EmojiPicker } from "./emoji-picker";
 import type { FolderChange } from "./folder-manager";
-import { backIcon, downloadIcon, forwardIcon, refreshIcon, replyIcon, trashIcon } from "./icons";
+import { backIcon, downloadIcon, forwardIcon, refreshIcon, replyIcon, textIcon, trashIcon, viewIcon } from "./icons";
 import { formatMailSize, isLargeMailSize } from "./mail-size";
 import { DEFAULT_PAGE_SIZE, fitMessagePage } from "./mail-paging";
 import { splitMessageLinks } from "./message-links";
@@ -56,6 +56,7 @@ export class ArchiveApp extends LitElement {
   @state() private accessor notice = "";
   @state() private accessor showFolders = false;
   @state() private accessor movingToTrash = new Set<number>();
+  @state() private accessor detailHtmlView = false;
   @state() private accessor managingFolders = false;
   @state() private accessor managingRules = false;
   @state() private accessor managingAccounts = false;
@@ -702,6 +703,11 @@ export class ArchiveApp extends LitElement {
             <a class="secondary-button detail-action" href=${`/api/messages/${detail.message.id}/eml`}>
               ${downloadIcon} Original als .eml laden
             </a>
+            <button type="button" class="secondary-button detail-action" ?aria-pressed=${this.detailHtmlView}
+              @click=${() => { this.detailHtmlView = !this.detailHtmlView; }}>
+              ${this.detailHtmlView ? textIcon : viewIcon}
+              ${this.detailHtmlView ? "Textansicht" : "Formatierte Ansicht"}
+            </button>
             <label>
                 <span class="sr-only">In Ordner verschieben</span>
                 <select aria-label="In Ordner verschieben" @change=${this.moveFromSelect}>
@@ -720,7 +726,13 @@ export class ArchiveApp extends LitElement {
             `}
           </div>
           ${this.renderAttachments(detail)}
-          <div class="message-body">${this.renderBody(detail.body)}</div>
+          ${this.detailHtmlView ? html`
+            <iframe class="message-html-frame" src=${`/api/messages/${detail.message.id}/html`}
+              title="Formatierte Ansicht der Nachricht" referrerpolicy="no-referrer"
+              sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+          ` : html`
+            <div class="message-body">${this.renderBody(detail.body)}</div>
+          `}
         ` : nothing}
       </section>
     `;
@@ -992,6 +1004,7 @@ export class ArchiveApp extends LitElement {
   private openMessage(event: CustomEvent<number>) {
     this.activeId = event.detail;
     this.detail = undefined;
+    this.detailHtmlView = false;
     void this.loadDetail(event.detail);
   }
 
@@ -1000,6 +1013,7 @@ export class ArchiveApp extends LitElement {
     this.activeId = undefined;
     this.detail = undefined;
     this.detailError = "";
+    this.detailHtmlView = false;
   }
 
   private async dropFolder(event: CustomEvent<{ ids: readonly number[]; folder: ArchiveFolder }>) {

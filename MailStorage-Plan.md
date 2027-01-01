@@ -66,6 +66,7 @@ Aktiver Ordner, Textsuche und Sortierung stehen in der URL. Beim Neuladen stellt
 | `POST /api/accounts`, `PUT /api/accounts/7`, `DELETE /api/accounts/7` | Legt ein Konto an, ändert seine Daten oder löscht es. `pop3PollIntervalMinutes` legt das Abrufintervall fest. `pop3RetentionMonths` setzt die Aufbewahrung auf dem Server. `0` schaltet die Bereinigung ab. |
 | `POST /api/accounts/7/test` | Prüft POP3 und SMTP nacheinander und liefert die Ergebnisse für beide Dienste zurück. |
 | `GET /api/messages/42/eml` | Originalnachricht als `.eml`-Download. |
+| `GET /api/messages/42/html` | Formatierte Ansicht der Nachricht (HTML-Inhalt aus der Originalmail, sonst Klartext) mit sandboxed Content-Security-Policy für die eingebettete Anzeige. |
 | `GET /api/messages/42/attachments/1` | Öffnet einen Anhang im Browser, sofern der Dateityp unterstützt wird. `?download=true` speichert ihn als Datei. |
 | `GET /api/messages/42/attachments.zip` | Lädt alle Anhänge der Nachricht in einem ZIP herunter. |
 | `PUT /api/messages/42/folder` | Verschiebt die Mail in den im Feld `folderId` angegebenen Ordner. |

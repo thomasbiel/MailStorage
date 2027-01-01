@@ -395,6 +395,16 @@ test.beforeEach(async ({ page }) => {
       }
     }
 
+    const formatted = url.pathname.match(/^\/api\/messages\/(\d+)\/html$/);
+    if (formatted && route.request().method() === "GET" &&
+      messages.some(message => message.id === Number(formatted[1]))) {
+      await route.fulfill({
+        contentType: "text/html; charset=utf-8",
+        body: "<!DOCTYPE html><html><body><p>Formatierte Mail</p></body></html>"
+      });
+      return;
+    }
+
     if (url.pathname === "/api/file-type-icons/txt") {
       await route.fulfill({ contentType: "image/png", body: testFileIcon });
       return;
@@ -634,6 +644,20 @@ test("offers reply and forward in the message detail view", async ({ page }) => 
   await expect(page.getByRole("link", { name: "Original als .eml laden" }).locator("svg.button-icon")).toBeVisible();
   await expect(page.getByRole("button", { name: "Löschen", exact: true }).locator("svg.button-icon")).toBeVisible();
   await expect(page.getByRole("button", { name: /Zur Nachrichtenliste/ }).locator("svg.button-icon")).toBeVisible();
+  const formatted = page.getByRole("button", { name: "Formatierte Ansicht", exact: true });
+  await expect(formatted.locator("svg.button-icon")).toBeVisible();
+  await expect(page.locator(".message-body")).toBeVisible();
+  await expect(page.locator("iframe.message-html-frame")).toHaveCount(0);
+  await formatted.click();
+  const htmlFrame = page.locator("iframe.message-html-frame");
+  await expect(htmlFrame).toBeVisible();
+  await expect(htmlFrame).toHaveAttribute("src", "/api/messages/1/html");
+  await expect(htmlFrame).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+  await expect(page.frameLocator("iframe.message-html-frame").getByText("Formatierte Mail")).toBeVisible();
+  await expect(page.locator(".message-body")).toHaveCount(0);
+  await page.getByRole("button", { name: "Textansicht", exact: true }).click();
+  await expect(htmlFrame).toHaveCount(0);
+  await expect(page.locator(".message-body")).toBeVisible();
   await reply.click();
   await expect(page.getByRole("heading", { name: "Antworten" })).toBeVisible();
   await expect(page.getByLabel("An", { exact: true })).toHaveValue("antwort@example.test");

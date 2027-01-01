@@ -198,6 +198,26 @@ internal sealed class ArchiveQueries(ArchiveDatabase database)
         return (byte[]?)command.ExecuteScalar();
     }
 
+    public ArchiveMessageDocument? GetMessageDocument(long id)
+    {
+        using var connection = this.database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT m.subject, m.body_text, raw.mime
+            FROM messages AS m
+            LEFT JOIN message_raw AS raw ON raw.message_id = m.id
+            WHERE m.id = $id;
+            """;
+        command.Parameters.AddWithValue("$id", id);
+        using var row = command.ExecuteReader();
+        return row.Read()
+            ? new ArchiveMessageDocument(
+                row.GetString(0),
+                row.GetString(1),
+                row.IsDBNull(2) ? null : (byte[])row.GetValue(2))
+            : null;
+    }
+
     public bool MoveToFolder(long id, long folderId)
     {
         return this.MoveToFolder([id], folderId);
