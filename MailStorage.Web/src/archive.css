@@ -466,7 +466,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   color: var(--panel-foreground);
 }
 .manager-card { display: flex; flex: 1; flex-direction: column; overflow: hidden; }
-.manager-card > mail-folder-manager, .manager-card > mail-rule-manager {
+.manager-card > mail-folder-manager, .manager-card > mail-rule-manager, .manager-card > mail-account-manager {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -677,9 +677,28 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   color: var(--control-color);
 }
 .managed-folder-table-wrapper { flex: 1; min-height: 0; overflow: auto; }
-.managed-folder-table, .managed-rule-table { border-collapse: collapse; }
+.managed-folder-table, .managed-rule-table, .managed-account-table { border-collapse: collapse; }
 .managed-folder-table { width: min(100%, 600px); font-size: 13px; }
-.managed-folder-table thead th, .managed-rule-table thead th {
+.managed-account-table-wrapper { flex: 1; min-height: 0; overflow: auto; }
+.managed-account-table { width: 100%; min-width: 54rem; font-size: 13px; }
+.managed-account-table tbody th, .managed-account-table td {
+  padding: 4px 6px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.managed-account-table tbody th { font-weight: 650; }
+.managed-account-table th:last-child, .managed-account-table td:last-child {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+.managed-account-actions .rule-form-actions { justify-content: flex-end; flex-wrap: nowrap; gap: 6px; }
+.managed-account-actions .secondary-button { padding: 3px 8px; }
+.managed-account-fetch { color: var(--muted); }
+.managed-account-detail td { padding-top: 0; border-top: 0; vertical-align: top; }
+.managed-folder-table thead th, .managed-rule-table thead th, .managed-account-table thead th {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -692,7 +711,8 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   text-align: left;
 }
 .managed-folder-table td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
-.managed-folder-table tbody tr[data-striped], .managed-rule-table tbody tr[data-striped] {
+.managed-folder-table tbody tr[data-striped], .managed-rule-table tbody tr[data-striped],
+.managed-account-table tbody tr[data-striped] {
   background: var(--panel-stripe);
 }
 .managed-folder-table th:nth-child(2), .managed-folder-table td:nth-child(2) { width: 100px; }
@@ -808,13 +828,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .account-section { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .account-section legend { margin-bottom: 2px; padding: 0; font-size: 13px; font-weight: 650; color: var(--muted); }
 .account-hint { margin: 0; color: var(--muted); font-size: 12px; }
-.account-list-heading { margin: 18px 0 6px; padding-inline: 6px; font-size: 15px; }
-.managed-accounts { margin: 0; padding: 0; list-style: none; }
-.managed-account { display: grid; gap: 7px; padding: 8px 6px; border-top: 1px solid var(--line); }
-.managed-account:nth-child(even) { background: var(--panel-stripe); }
-.managed-account-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .managed-account-name { font-weight: 650; overflow-wrap: anywhere; }
-.managed-account-meta { color: var(--muted); font-size: 13px; }
 .account-test-icon {
   display: inline-flex;
   align-items: center;

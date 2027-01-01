@@ -1278,20 +1278,27 @@ test("manages accounts under the settings section", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Regeln", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Konten", exact: true }).click();
   await expect(page.getByRole("main", { name: "Kontenverwaltung" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Konten", exact: true })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Kontotyp" })).toHaveCount(0);
+  const accountTable = page.getByRole("table", { name: "Konten verwalten" });
+  await expect(accountTable.getByRole("columnheader")).toHaveText([
+    "Name", "Typ", "Posteingang", "Postausgang", "Letzter Abruf", "Aktionen"
+  ]);
   const privat = page.locator(".managed-account").filter({
     has: page.locator(".managed-account-name", { hasText: "Privat" })
   });
   await expect(privat).toBeVisible();
-  await expect(privat).toContainText(/Letzter Abruf: .* Uhr – No such host is known\./);
+  await expect(privat).toContainText("pop3.web.de:995");
+  await expect(privat).toContainText("smtp.web.de:587");
+  await expect(privat.locator(".managed-account-fetch")).toContainText(/.* Uhr.*No such host is known\./);
 
   await page.getByRole("button", { name: 'Konto "Privat" testen' }).click();
   await expect(privat.locator('.account-test-icon[data-status="ok"]'))
     .toHaveAttribute("title", "POP3: erfolgreich");
   await expect(privat.locator('.account-test-icon[data-status="failed"]'))
     .toHaveAttribute("title", "SMTP: SMTP-Anmeldung fehlgeschlagen");
-  await expect(privat).not.toContainText("No such host is known.");
-  await expect(privat).toContainText(/Letzter Abruf: .* Uhr/);
+  await expect(privat.locator(".managed-account-fetch")).not.toContainText("No such host is known.");
+  await expect(privat.locator(".managed-account-fetch")).toHaveText(/.* Uhr$/);
 
   await page.getByLabel("Anzeigename").fill("Arbeit");
   await page.getByLabel("POP3-Server").fill("pop.arbeits.example");

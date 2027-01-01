@@ -239,7 +239,7 @@ export class ArchiveApp extends LitElement {
 
   private renderAccountManager() {
     return html`
-      <section class="detail-card settings-card">
+      <section class="detail-card manager-card settings-card">
         <mail-account-manager .accounts=${this.accounts}
           @accounts-change=${this.accountsChanged} @account-tested=${this.accountTested}></mail-account-manager>
       </section>

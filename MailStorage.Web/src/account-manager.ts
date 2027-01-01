@@ -92,13 +92,26 @@ export class AccountManager extends LitElement {
     return html`
       ${this.renderForm()}
       ${this.error ? html`<p class="rule-manager-error" role="alert">${this.error}</p>` : nothing}
-      <h3 class="account-list-heading">Konten</h3>
       ${this.accounts.length === 0
         ? html`<p class="managed-rule-empty">Noch keine Konten angelegt.</p>`
         : html`
-          <ul class="managed-accounts">
-            ${this.accounts.map(account => this.renderAccount(account))}
-          </ul>
+          <div class="managed-account-table-wrapper">
+            <table class="managed-account-table" aria-label="Konten verwalten">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Typ</th>
+                  <th scope="col">Posteingang</th>
+                  <th scope="col">Postausgang</th>
+                  <th scope="col">Letzter Abruf</th>
+                  <th scope="col">Aktionen</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${this.accounts.map((account, index) => this.renderAccount(account, index))}
+              </tbody>
+            </table>
+          </div>
         `}
     `;
   }
@@ -199,55 +212,60 @@ export class AccountManager extends LitElement {
     `;
   }
 
-  private renderAccount(account: ArchiveAccount) {
+  private renderAccount(account: ArchiveAccount, index: number) {
+    const fetchStatus = account.lastFetchAt || account.lastFetchStatus
+      ? formatLastFetch(account.lastFetchAt, account.lastFetchStatus)
+      : "-";
     return html`
-      <li class="managed-account">
-        <div class="managed-account-summary">
-          <span class="managed-account-name">${account.displayName}</span>
-          <span class="managed-account-meta">${account.accountType === "pop3" ? "POP3" : "Archiv"}</span>
-          ${account.accountType === "pop3" ? html`
-            <span class="managed-account-meta">
-              POP3: ${account.pop3Host ? `${account.pop3Host}:${account.pop3Port}` : "nicht konfiguriert"}
-              ${this.renderTestIcon(account.id, "pop3")}
-            </span>
-            <span class="managed-account-meta">
-              SMTP: ${account.smtpHost ? `${account.smtpHost}:${account.smtpPort}` : "nicht konfiguriert"}
-              ${this.renderTestIcon(account.id, "smtp")}
-            </span>
-          ` : nothing}
-          ${account.lastFetchAt || account.lastFetchStatus ? html`
-            <span class="managed-account-meta">
-              Letzter Abruf: ${formatLastFetch(account.lastFetchAt, account.lastFetchStatus)}
-            </span>
-          ` : nothing}
-        </div>
-        <div class="rule-form-actions">
-          ${account.accountType === "pop3" ? html`
-            <button type="button" class="secondary-button" ?disabled=${this.saving || this.testing.has(account.id)}
-              aria-label=${`Konto "${account.displayName}" testen`}
-              @click=${() => this.testAccount(account.id)}>
-              ${this.testing.has(account.id) ? "Test läuft…" : "Testen"}
-            </button>
-          ` : nothing}
-          <button type="button" class="secondary-button" ?disabled=${this.saving}
-            aria-label=${`Konto "${account.displayName}" bearbeiten`}
-            @click=${() => this.editAccount(account)}>Bearbeiten</button>
-          <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
-            aria-label=${`Konto "${account.displayName}" löschen`}
-            @click=${() => { this.confirmingDelete = account.id; }}>Löschen</button>
-        </div>
-        ${this.confirmingDelete === account.id ? html`
-          <div class="folder-removal">
-            <span>Konto „${account.displayName}“ und alle archivierten Mails dieses Kontos löschen?</span>
-            <div class="rule-form-actions">
-              <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
-                @click=${() => this.deleteAccount(account.id)}>Endgültig löschen</button>
-              <button type="button" class="secondary-button" ?disabled=${this.saving}
-                @click=${() => { this.confirmingDelete = undefined; }}>Abbrechen</button>
-            </div>
+      <tr class="managed-account" ?data-striped=${index % 2 === 1}>
+        <th scope="row"><span class="managed-account-name">${account.displayName}</span></th>
+        <td>${account.accountType === "pop3" ? "POP3" : "Archiv"}</td>
+        <td>
+          ${account.accountType === "pop3"
+            ? html`${account.pop3Host ? `${account.pop3Host}:${account.pop3Port}` : "nicht konfiguriert"}
+              ${this.renderTestIcon(account.id, "pop3")}`
+            : "-"}
+        </td>
+        <td>
+          ${account.accountType === "pop3"
+            ? html`${account.smtpHost ? `${account.smtpHost}:${account.smtpPort}` : "nicht konfiguriert"}
+              ${this.renderTestIcon(account.id, "smtp")}`
+            : "-"}
+        </td>
+        <td class="managed-account-fetch">${fetchStatus}</td>
+        <td class="managed-account-actions">
+          <div class="rule-form-actions">
+            ${account.accountType === "pop3" ? html`
+              <button type="button" class="secondary-button" ?disabled=${this.saving || this.testing.has(account.id)}
+                aria-label=${`Konto "${account.displayName}" testen`}
+                @click=${() => this.testAccount(account.id)}>
+                ${this.testing.has(account.id) ? "Test läuft…" : "Testen"}
+              </button>
+            ` : nothing}
+            <button type="button" class="secondary-button" ?disabled=${this.saving}
+              aria-label=${`Konto "${account.displayName}" bearbeiten`}
+              @click=${() => this.editAccount(account)}>Bearbeiten</button>
+            <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
+              aria-label=${`Konto "${account.displayName}" löschen`}
+              @click=${() => { this.confirmingDelete = account.id; }}>Löschen</button>
           </div>
-        ` : nothing}
-      </li>
+        </td>
+      </tr>
+      ${this.confirmingDelete === account.id ? html`
+        <tr class="managed-account-detail">
+          <td colspan="6">
+            <div class="folder-removal">
+              <span>Konto „${account.displayName}“ und alle archivierten Mails dieses Kontos löschen?</span>
+              <div class="rule-form-actions">
+                <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
+                  @click=${() => this.deleteAccount(account.id)}>Endgültig löschen</button>
+                <button type="button" class="secondary-button" ?disabled=${this.saving}
+                  @click=${() => { this.confirmingDelete = undefined; }}>Abbrechen</button>
+              </div>
+            </div>
+          </td>
+        </tr>
+      ` : nothing}
     `;
   }
 
