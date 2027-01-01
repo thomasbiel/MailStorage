@@ -103,7 +103,9 @@ export class FolderList extends LitElement {
     return html`
       <span class="folder-label">
         <span class="folder-name">${name}</span>
-        <span class="folder-count">${unread} / ${total}</span>
+        <span class="folder-count">
+          <span class="folder-unread" ?data-unread=${folder.unreadCount > 0}>${unread}</span> / ${total}
+        </span>
       </span>
     `;
   }

@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
     { id: 1, subject: "Garten Plan", sender: "Ada", receivedAt: "2025-03-01T10:00:00Z", isRead: false, sizeBytes: 2400, hasAttachments: true },
     { id: 2, subject: "Regal", sender: "Emil", receivedAt: "2025-03-03T10:00:00Z", isRead: true, sizeBytes: 800, hasAttachments: false },
     { id: 3, subject: "Garten Markt", sender: "Kim", receivedAt: "2025-03-02T10:00:00Z", isRead: false, sizeBytes: null, hasAttachments: false },
-    { id: 4, subject: "Neue Mail", sender: "Test", receivedAt: null, isRead: false, sizeBytes: null, hasAttachments: false },
+    { id: 4, subject: "Neue Mail", sender: "Test", receivedAt: null, isRead: false, sizeBytes: 1_500_000, hasAttachments: false },
     { id: 5, subject: "Gesendete Mail", sender: "empfaenger@example.test", receivedAt: "2025-03-04T10:00:00Z", isRead: true, sizeBytes: 1200, hasAttachments: false }
   ];
   const messageFolders = new Map([[1, "Haus"], [2, "Haus"], [3, "Ebay"], [4, "Inbox"], [5, "Gesendet"]]);
@@ -42,8 +42,8 @@ test.beforeEach(async ({ page }) => {
     id: 1,
     displayName: "Privat",
     accountType: "pop3",
-    lastFetchAt: null,
-    lastFetchStatus: null,
+    lastFetchAt: "2027-01-01T10:58:28.0684577+00:00",
+    lastFetchStatus: "No such host is known.",
     pop3Host: "pop3.web.de",
     pop3Port: 995,
     pop3SocketOptions: "SslOnConnect",
@@ -120,7 +120,9 @@ test.beforeEach(async ({ page }) => {
     const accountTest = url.pathname.match(/^\/api\/accounts\/(\d+)\/test$/);
     if (accountTest && route.request().method() === "POST") {
       const id = Number(accountTest[1]);
-      if (accounts.some(account => account.id === id)) {
+      const account = accounts.find(candidate => candidate.id === id);
+      if (account) {
+        if (account.accountType === "pop3") account.lastFetchStatus = null;
         await route.fulfill({ json: {
           pop3: { status: "ok", message: null },
           smtp: { status: "failed", message: "SMTP-Anmeldung fehlgeschlagen" }
@@ -434,6 +436,23 @@ test("starts in the inbox and omits the all-messages entry", async ({ page }) =>
   await folder(page, "Haus").click();
   await page.getByRole("link", { name: "MailStorage Startseite" }).click();
   await expect(folder(page, "Inbox")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("emphasizes unread folder counts and large mail sizes", async ({ page }) => {
+  await page.goto("/");
+  const inboxUnread = folder(page, "Inbox").locator(".folder-unread");
+  await expect(inboxUnread).toHaveText("1");
+  await expect(inboxUnread).toHaveCSS("font-weight", "700");
+  await expect(folder(page, "Gesendet").locator(".folder-unread")).toHaveCSS("font-weight", "400");
+  const largeSize = page.getByRole("row", { name: /Neue Mail/ }).locator(".message-size");
+  await expect(largeSize).toHaveText("1,5 MB");
+  await expect(largeSize).toHaveCSS("font-weight", "700");
+
+  await folder(page, "Haus").click();
+  await expect(folder(page, "Haus").locator(".folder-unread")).toHaveCSS("font-weight", "700");
+  const smallSize = page.getByRole("row", { name: /Regal/ }).locator(".message-size");
+  await expect(smallSize).toHaveText("800 B");
+  await expect(smallSize).toHaveCSS("font-weight", "400");
 });
 
 test("reloads messages when the server sends a messages-changed event", async ({ page }) => {
@@ -1187,16 +1206,19 @@ test("manages accounts under the settings section", async ({ page }) => {
   await page.getByRole("button", { name: "Konten", exact: true }).click();
   await expect(page.getByRole("main", { name: "Kontenverwaltung" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Kontotyp" })).toHaveCount(0);
-  await expect(page.locator(".managed-account").filter({ hasText: "Privat" })).toBeVisible();
-
-  await page.getByRole("button", { name: 'Konto "Privat" testen' }).click();
   const privat = page.locator(".managed-account").filter({
     has: page.locator(".managed-account-name", { hasText: "Privat" })
   });
+  await expect(privat).toBeVisible();
+  await expect(privat).toContainText(/Letzter Abruf: .* Uhr – No such host is known\./);
+
+  await page.getByRole("button", { name: 'Konto "Privat" testen' }).click();
   await expect(privat.locator('.account-test-icon[data-status="ok"]'))
     .toHaveAttribute("title", "POP3: erfolgreich");
   await expect(privat.locator('.account-test-icon[data-status="failed"]'))
     .toHaveAttribute("title", "SMTP: SMTP-Anmeldung fehlgeschlagen");
+  await expect(privat).not.toContainText("No such host is known.");
+  await expect(privat).toContainText(/Letzter Abruf: .* Uhr/);
 
   await page.getByLabel("Anzeigename").fill("Arbeit");
   await page.getByLabel("POP3-Server").fill("pop.arbeits.example");

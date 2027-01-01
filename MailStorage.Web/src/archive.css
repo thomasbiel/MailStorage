@@ -168,6 +168,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.folder-unread[data-unread] { font-weight: 700; }
 .folder-row { display: grid; grid-template-columns: minmax(0, 1fr) 24px; gap: 3px; margin-bottom: 4px; position: relative; }
 .folder-row .folder-button { margin-bottom: 0; }
 .folder-row.folder-before::before, .folder-row.folder-after::after {
@@ -404,6 +405,7 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .message-sender, .message-date, .message-size { color: var(--list-muted); }
 .message-date, .message-size { font-variant-numeric: tabular-nums; }
 .message-table td.message-size { text-align: right; }
+.message-size[data-large], .message-meta dd[data-large] { font-weight: 700; }
 .message-table .message-attachment-column { text-align: center; padding-inline: 0; }
 .message-table .message-attachment-column button { text-align: center; padding-inline: 0; white-space: nowrap; }
 .message-table .message-attachment-column button span { margin-left: 2px; }

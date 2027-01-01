@@ -15,6 +15,11 @@ internal sealed class ArchiveAccountTester(
         if (account is null) return null;
 
         var pop3 = await this.TestPop3Async(account, cancellationToken);
+        if (pop3.Status == AccountTestStatus.Ok)
+        {
+            accounts.ClearFetchStatus(id);
+        }
+
         var smtp = await this.TestSmtpAsync(account, cancellationToken);
         return new AccountTestResult(pop3, smtp);
     }

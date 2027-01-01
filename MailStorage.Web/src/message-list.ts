@@ -4,7 +4,7 @@ import type { ArchiveMessage, ComposeMode } from "./archive-api";
 import type { SortColumn, SortDirection } from "./archive-state";
 import { handleContextMenuKey, isContextMenuShortcut, showContextMenu } from "./context-menu";
 import { startMessageDrag } from "./mail-drag";
-import { formatMailSize } from "./mail-size";
+import { formatMailSize, isLargeMailSize } from "./mail-size";
 
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
 
@@ -94,7 +94,8 @@ export class MessageList extends LitElement {
                     title="Anhänge vorhanden"></span>
                 ` : nothing}
               </td>
-              <td class="message-size" title=${message.sizeBytes == null ? "" : `${message.sizeBytes} B`}>
+              <td class="message-size" ?data-large=${isLargeMailSize(message.sizeBytes)}
+                title=${message.sizeBytes == null ? "" : `${message.sizeBytes} B`}>
                 ${formatMailSize(message.sizeBytes)}
               </td>
             </tr>

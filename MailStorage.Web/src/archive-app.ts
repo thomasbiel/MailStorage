@@ -22,7 +22,7 @@ import "./attachment-list";
 import "./emoji-picker";
 import type { EmojiPicker } from "./emoji-picker";
 import type { FolderChange } from "./folder-manager";
-import { formatMailSize } from "./mail-size";
+import { formatMailSize, isLargeMailSize } from "./mail-size";
 import { DEFAULT_PAGE_SIZE, fitMessagePage } from "./mail-paging";
 import { splitMessageLinks } from "./message-links";
 import { formatMailDate, type ComposeRequest, type ReadChange } from "./message-list";
@@ -239,7 +239,7 @@ export class ArchiveApp extends LitElement {
     return html`
       <section class="detail-card">
         <mail-account-manager .accounts=${this.accounts}
-          @accounts-change=${this.accountsChanged}></mail-account-manager>
+          @accounts-change=${this.accountsChanged} @account-tested=${this.accountTested}></mail-account-manager>
       </section>
     `;
   }
@@ -682,7 +682,8 @@ export class ArchiveApp extends LitElement {
             <dt>Absender</dt><dd>${detail.message.sender || "–"}</dd>
             <dt>Empfänger</dt><dd>${detail.recipients || "–"}</dd>
             <dt>Eingangsdatum</dt><dd>${formatMailDate(detail.message.receivedAt)}</dd>
-            <dt>Größe</dt><dd title=${size == null ? nothing : `${size} B`}>${formatMailSize(size)}</dd>
+            <dt>Größe</dt><dd ?data-large=${isLargeMailSize(size)}
+              title=${size == null ? nothing : `${size} B`}>${formatMailSize(size)}</dd>
             <dt>Ordner</dt><dd>${detail.folder}</dd>
           </dl>
           <div class="detail-actions">
@@ -910,6 +911,10 @@ export class ArchiveApp extends LitElement {
     void this.loadAccounts();
     void this.refreshFolders();
     void this.loadMessages();
+  }
+
+  private accountTested() {
+    void this.loadAccounts();
   }
 
   private clearRuleSource() {

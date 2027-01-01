@@ -65,6 +65,15 @@ function parsePort(value: string): number | null {
   return port;
 }
 
+function formatLastFetch(lastFetchAt: string | null, lastFetchStatus: string | null): string {
+  const status = lastFetchStatus ? ` – ${lastFetchStatus}` : "";
+  if (!lastFetchAt) return lastFetchStatus ?? "";
+  const parsed = new Date(lastFetchAt);
+  if (Number.isNaN(parsed.getTime())) return `${lastFetchAt}${status}`;
+  const timestamp = parsed.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+  return `${timestamp} Uhr${status}`;
+}
+
 @customElement("mail-account-manager")
 export class AccountManager extends LitElement {
   @property({ attribute: false }) accessor accounts: readonly ArchiveAccount[] = [];
@@ -206,8 +215,10 @@ export class AccountManager extends LitElement {
               ${this.renderTestIcon(account.id, "smtp")}
             </span>
           ` : nothing}
-          ${account.lastFetchStatus ? html`
-            <span class="managed-account-meta">Status: ${account.lastFetchStatus}</span>
+          ${account.lastFetchAt || account.lastFetchStatus ? html`
+            <span class="managed-account-meta">
+              Letzter Abruf: ${formatLastFetch(account.lastFetchAt, account.lastFetchStatus)}
+            </span>
           ` : nothing}
         </div>
         <div class="rule-form-actions">
@@ -274,6 +285,7 @@ export class AccountManager extends LitElement {
       const next = new Map(this.testResults);
       next.set(id, result);
       this.testResults = next;
+      if (result.pop3.status === "ok") this.dispatchEvent(new CustomEvent("account-tested"));
     } catch (error) {
       this.error = error instanceof Error ? error.message : "Das Konto konnte nicht getestet werden.";
     } finally {

@@ -170,6 +170,15 @@ internal sealed class ArchiveAccountStore(ArchiveDatabase database)
         command.ExecuteNonQuery();
     }
 
+    public void ClearFetchStatus(long accountId)
+    {
+        using var connection = this.database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE accounts SET last_fetch_status = NULL WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", accountId);
+        command.ExecuteNonQuery();
+    }
+
     private bool MailboxKeyInUse(
         SqliteConnection connection,
         SqliteTransaction transaction,
