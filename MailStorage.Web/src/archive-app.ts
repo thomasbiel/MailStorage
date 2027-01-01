@@ -22,6 +22,7 @@ import "./attachment-list";
 import "./emoji-picker";
 import type { EmojiPicker } from "./emoji-picker";
 import type { FolderChange } from "./folder-manager";
+import { backIcon, downloadIcon, forwardIcon, refreshIcon, replyIcon, trashIcon } from "./icons";
 import { formatMailSize, isLargeMailSize } from "./mail-size";
 import { DEFAULT_PAGE_SIZE, fitMessagePage } from "./mail-paging";
 import { splitMessageLinks } from "./message-links";
@@ -673,7 +674,9 @@ export class ArchiveApp extends LitElement {
     const size = detail?.message.sizeBytes;
     return html`
       <section class="detail-card">
-        <button class="secondary-button detail-back" @click=${this.closeDetail}>← Zur Nachrichtenliste</button>
+        <button class="secondary-button detail-back detail-action" @click=${this.closeDetail}>
+          ${backIcon} Zur Nachrichtenliste
+        </button>
         ${this.detailError ? html`<p role="alert">${this.detailError}</p>` : nothing}
         ${!detail && !this.detailError ? html`<p role="status">Nachricht wird geladen …</p>` : nothing}
         ${detail ? html`
@@ -687,11 +690,17 @@ export class ArchiveApp extends LitElement {
             <dt>Ordner</dt><dd>${detail.folder}</dd>
           </dl>
           <div class="detail-actions">
-            <button type="button" class="secondary-button"
-              @click=${() => this.composeFromMessage(detail.message.id, "reply")}>Antworten</button>
-            <button type="button" class="secondary-button"
-              @click=${() => this.composeFromMessage(detail.message.id, "forward")}>Weiterleiten</button>
-            <a class="secondary-button" href=${`/api/messages/${detail.message.id}/eml`}>Original als .eml laden</a>
+            <button type="button" class="secondary-button detail-action"
+              @click=${() => this.composeFromMessage(detail.message.id, "reply")}>
+              ${replyIcon} Antworten
+            </button>
+            <button type="button" class="secondary-button detail-action"
+              @click=${() => this.composeFromMessage(detail.message.id, "forward")}>
+              ${forwardIcon} Weiterleiten
+            </button>
+            <a class="secondary-button detail-action" href=${`/api/messages/${detail.message.id}/eml`}>
+              ${downloadIcon} Original als .eml laden
+            </a>
             <label>
                 <span class="sr-only">In Ordner verschieben</span>
                 <select aria-label="In Ordner verschieben" @change=${this.moveFromSelect}>
@@ -702,9 +711,11 @@ export class ArchiveApp extends LitElement {
                 </select>
             </label>
             ${detail.folderType === "trash" ? nothing : html`
-              <button class="secondary-button delete-button" title="In den Papierkorb verschieben"
+              <button class="secondary-button delete-button detail-action" title="In den Papierkorb verschieben"
                 ?disabled=${this.movingToTrash.has(detail.message.id)}
-                @click=${() => this.moveToTrash(detail.message.id)}>Löschen</button>
+                @click=${() => this.moveToTrash(detail.message.id)}>
+                ${trashIcon} Löschen
+              </button>
             `}
           </div>
           ${this.renderAttachments(detail)}
@@ -720,8 +731,8 @@ export class ArchiveApp extends LitElement {
       return html`
         <p class="attachment-status">
           <span role="status">Anhänge werden erfasst.</span>
-          <button type="button" class="secondary-button" @click=${() => this.loadDetail(message.id)}>
-            Aktualisieren
+          <button type="button" class="secondary-button detail-action" @click=${() => this.loadDetail(message.id)}>
+            ${refreshIcon} Aktualisieren
           </button>
         </p>
       `;

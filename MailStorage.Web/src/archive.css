@@ -453,6 +453,8 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   min-height: 0;
 }
 .detail-card h2 { overflow-wrap: anywhere; }
+.detail-action { display: inline-flex; align-items: center; gap: 6px; }
+.button-icon { flex: none; width: 16px; height: 16px; }
 .detail-back { margin-bottom: 4px; }
 .message-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 17px; font-size: 14px; }
 .message-meta dt { color: var(--muted); }

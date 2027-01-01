@@ -626,7 +626,13 @@ test("offers reply and forward in the message detail view", async ({ page }) => 
   await page.getByRole("button", { name: /Garten Plan/ }).click();
   const reply = page.getByRole("button", { name: "Antworten", exact: true });
   await expect(reply).toBeVisible();
-  await expect(page.getByRole("button", { name: "Weiterleiten", exact: true })).toBeVisible();
+  await expect(reply.locator("svg.button-icon")).toBeVisible();
+  const forward = page.getByRole("button", { name: "Weiterleiten", exact: true });
+  await expect(forward).toBeVisible();
+  await expect(forward.locator("svg.button-icon")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Original als .eml laden" }).locator("svg.button-icon")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Löschen", exact: true }).locator("svg.button-icon")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Zur Nachrichtenliste/ }).locator("svg.button-icon")).toBeVisible();
   await reply.click();
   await expect(page.getByRole("heading", { name: "Antworten" })).toBeVisible();
   await expect(page.getByLabel("An", { exact: true })).toHaveValue("antwort@example.test");
