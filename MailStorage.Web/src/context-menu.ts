@@ -22,6 +22,28 @@ export function showContextMenu(
   menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
 }
 
+export function dismissOnOutsideClick(
+  menu: HTMLElement,
+  trigger: HTMLElement | null,
+  close: () => void
+): () => void {
+  const onPointerDown = (event: PointerEvent) => {
+    const target = event.target;
+    if (target instanceof Node && (menu.contains(target) || trigger?.contains(target))) {
+      return;
+    }
+
+    close();
+  };
+  const onBlur = () => close();
+  document.addEventListener("pointerdown", onPointerDown, true);
+  window.addEventListener("blur", onBlur);
+  return () => {
+    document.removeEventListener("pointerdown", onPointerDown, true);
+    window.removeEventListener("blur", onBlur);
+  };
+}
+
 export function handleContextMenuKey(event: KeyboardEvent, close: () => void) {
   if (event.key === "Escape" || event.key === "Tab") {
     if (event.key === "Escape") event.preventDefault();

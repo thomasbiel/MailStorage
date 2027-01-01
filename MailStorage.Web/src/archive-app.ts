@@ -22,7 +22,7 @@ import "./attachment-list";
 import "./emoji-picker";
 import type { EmojiPicker } from "./emoji-picker";
 import type { FolderChange } from "./folder-manager";
-import { handleContextMenuKey, showContextMenu } from "./context-menu";
+import { dismissOnOutsideClick, handleContextMenuKey, showContextMenu } from "./context-menu";
 import {
   backIcon, downloadIcon, folderMoveIcon, forwardIcon, refreshIcon, replyIcon, textIcon, trashIcon, viewIcon
 } from "./icons";
@@ -81,6 +81,7 @@ export class ArchiveApp extends LitElement {
   @query("mail-emoji-picker") private accessor emojiPicker!: EmojiPicker;
   @query(".move-menu") private accessor moveMenu!: HTMLElement;
   private foldersRequest?: AbortController;
+  private dismissMoveMenu?: () => void;
   private listRequest?: AbortController;
   private detailRequest?: AbortController;
   private composeRequest?: AbortController;
@@ -113,6 +114,8 @@ export class ArchiveApp extends LitElement {
     window.removeEventListener("popstate", this.restoreSelection);
     this.events?.close();
     this.events = undefined;
+    this.dismissMoveMenu?.();
+    this.dismissMoveMenu = undefined;
     window.clearTimeout(this.searchTimer);
     window.clearTimeout(this.noticeTimer);
     this.foldersRequest?.abort();
@@ -1108,12 +1111,16 @@ export class ArchiveApp extends LitElement {
   private onMoveMenuToggle(event: ToggleEvent) {
     if (event.newState === "closed") {
       this.moveMenuOpen = false;
+      this.dismissMoveMenu?.();
+      this.dismissMoveMenu = undefined;
       return;
     }
 
     this.moveMenuOpen = true;
     const trigger = this.querySelector<HTMLElement>(".move-menu-trigger");
     if (trigger) {
+      this.dismissMoveMenu?.();
+      this.dismissMoveMenu = dismissOnOutsideClick(this.moveMenu, trigger, () => this.closeMoveMenu());
       showContextMenu(this.moveMenu, trigger, new MouseEvent("click"), "end");
     }
   }
@@ -1123,6 +1130,8 @@ export class ArchiveApp extends LitElement {
   }
 
   private closeMoveMenu() {
+    this.dismissMoveMenu?.();
+    this.dismissMoveMenu = undefined;
     this.moveMenu.hidePopover();
     this.moveMenuOpen = false;
     this.querySelector<HTMLElement>(".move-menu-trigger")?.focus({ preventScroll: true });

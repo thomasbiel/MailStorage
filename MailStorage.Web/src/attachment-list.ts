@@ -2,7 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { ArchiveAttachment } from "./archive-api";
-import { handleContextMenuKey, showContextMenu } from "./context-menu";
+import { dismissOnOutsideClick, handleContextMenuKey, showContextMenu } from "./context-menu";
 import { attachmentIcon } from "./icons";
 
 const fileTypes = [
@@ -45,9 +45,16 @@ export class AttachmentList extends LitElement {
   @property({ attribute: false }) accessor fileTypeIconsAvailable = false;
   @state() private accessor open = false;
   @query(".attachment-menu") private accessor menu!: HTMLElement;
+  private dismissMenu?: () => void;
 
   protected override createRenderRoot() {
     return this;
+  }
+
+  override disconnectedCallback() {
+    this.dismissMenu?.();
+    this.dismissMenu = undefined;
+    super.disconnectedCallback();
   }
 
   protected override render() {
@@ -78,17 +85,23 @@ export class AttachmentList extends LitElement {
   private onMenuToggle(event: ToggleEvent) {
     if (event.newState === "closed") {
       this.open = false;
+      this.dismissMenu?.();
+      this.dismissMenu = undefined;
       return;
     }
 
     this.open = true;
     const trigger = this.querySelector<HTMLElement>(".attachment-trigger");
     if (trigger) {
+      this.dismissMenu?.();
+      this.dismissMenu = dismissOnOutsideClick(this.menu, trigger, this.closeMenu);
       showContextMenu(this.menu, trigger, new MouseEvent("click"), "end");
     }
   }
 
   private closeMenu = () => {
+    this.dismissMenu?.();
+    this.dismissMenu = undefined;
     this.menu.hidePopover();
     this.open = false;
     this.querySelector<HTMLElement>(".attachment-trigger")?.focus({ preventScroll: true });
