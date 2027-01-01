@@ -495,7 +495,7 @@ test("shows the recipient column in the sent folder", async ({ page }) => {
   await expect(page.getByRole("row", { name: /Gesendete Mail/ })).toContainText("empfaenger@example.test");
 });
 
-test("wraps attachment stickers and opens or saves files from their context menus", async ({ page }) => {
+test("shows attachments in a dropdown and opens files or saves all as ZIP", async ({ page }) => {
   const fileRequests: string[] = [];
   page.context().on("request", request => {
     if (/\/api\/messages\/\d+\/attachments(?:\/|\.zip)/.test(request.url())) {
@@ -504,21 +504,24 @@ test("wraps attachment stickers and opens or saves files from their context menu
   });
   await page.goto("/?folder=Haus");
   await page.getByRole("button", { name: /Garten Plan/ }).click();
-  const attachments = page.getByRole("region", { name: "Anhänge" });
-  await expect(attachments.locator(".attachment-name")).toHaveText(testAttachments.map(file => file.name));
-  await expect(attachments.getByRole("link")).toHaveText(["Alle als ZIP speichern"]);
-  const stickers = attachments.locator(".attachment-sticker");
-  const countRows = () => stickers.evaluateAll(elements =>
-    new Set(elements.map(element => Math.round(element.getBoundingClientRect().top))).size);
-  expect(await countRows()).toBeLessThanOrEqual(3);
-  await page.setViewportSize({ width: 390, height: 840 });
-  const narrowRows = await countRows();
-  expect(narrowRows).toBeGreaterThan(1);
-  expect(narrowRows).toBeLessThan(testAttachments.length);
-  await page.setViewportSize({ width: 1280, height: 850 });
+  const trigger = page.getByRole("button", { name: "Anhänge", exact: true });
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toHaveAttribute("title", "Anhänge");
+  await expect(trigger.locator("svg.button-icon")).toBeVisible();
+  await expect(page.locator(".message-attachments")).toHaveCount(0);
 
-  const text = attachments.getByRole("button", { name: "Hinweise.txt", exact: true });
-  const zip = attachments.getByRole("button", { name: "Archiv.zip", exact: true });
+  await trigger.click();
+  const menu = page.getByRole("menu", { name: "Anhänge" });
+  await expect(menu).toBeVisible();
+  const items = menu.getByRole("menuitem");
+  await expect(items).toHaveCount(testAttachments.length + 1);
+  await expect(items.last()).toHaveText("Alle als ZIP speichern");
+  await expect(menu.locator("hr.attachment-menu-separator + a")).toHaveText("Alle als ZIP speichern");
+  await expect(menu.locator(".attachment-name")).toHaveText(testAttachments.map(file => file.name));
+
+  const text = menu.getByRole("menuitem", { name: "Hinweise.txt", exact: true });
+  const zip = menu.getByRole("menuitem", { name: "Archiv.zip", exact: true });
+  await expect(text).toBeFocused();
   await expect(text.locator(".attachment-icon")).toHaveAttribute("data-type", "text");
   const systemIcon = text.locator(".attachment-system-icon");
   await expect(systemIcon).toBeVisible();
@@ -531,35 +534,24 @@ test("wraps attachment stickers and opens or saves files from their context menu
   await expect(zip.locator(".attachment-icon-fallback")).toBeVisible();
   await expect(zip.locator(".attachment-icon-fallback")).toHaveCSS("width", "16px");
   await expect(zip.locator(".attachment-icon-fallback")).toHaveCSS("height", "16px");
-  await expect(attachments.getByRole("button", { name: "Rechnung.pdf" }).locator(".attachment-icon"))
+  await expect(menu.getByRole("menuitem", { name: "Rechnung.pdf" }).locator(".attachment-icon"))
     .toHaveText("PDF");
 
-  await text.click();
-  const textMenu = attachments.getByRole("menu", { name: "Aktionen für Hinweise.txt" });
-  await expect(textMenu.getByRole("menuitem", { name: "Öffnen" })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(textMenu).toHaveCount(0);
-  await expect(text).toBeFocused();
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
   expect(fileRequests).toHaveLength(0);
 
-  await text.click({ button: "right" });
+  await trigger.click();
   const previewEvent = page.waitForEvent("popup");
-  await textMenu.getByRole("menuitem", { name: "Öffnen" }).click();
+  await menu.getByRole("menuitem", { name: "Hinweise.txt", exact: true }).click();
   const preview = await previewEvent;
   await expect(preview.getByText("Anhangsvorschau")).toBeVisible();
   await preview.close();
 
-  await zip.press("Shift+F10");
-  const zipMenu = attachments.getByRole("menu", { name: "Aktionen für Archiv.zip" });
-  await expect(zipMenu.getByRole("menuitem", { name: "Öffnen" })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(zipMenu.getByRole("menuitem", { name: "Speichern" })).toBeFocused();
-  const singleEvent = page.waitForEvent("download");
-  await page.keyboard.press("Enter");
-  expect((await singleEvent).suggestedFilename()).toBe("Archiv.zip");
-
+  await trigger.click();
   const allEvent = page.waitForEvent("download");
-  await attachments.getByRole("link", { name: "Alle als ZIP speichern" }).click();
+  await menu.getByRole("menuitem", { name: "Alle als ZIP speichern" }).click();
   expect((await allEvent).suggestedFilename()).toBe("Anhaenge-1.zip");
 });
 
@@ -616,6 +608,8 @@ test("opening a message marks it read and makes only web or mail links clickable
   const metaDetails = page.locator(".message-detail-meta");
   await expect(metaDetails).not.toHaveJSProperty("open", true);
   await expect(metaDetails.locator("summary")).toContainText("Ada");
+  await expect(metaDetails.locator("summary")).toContainText("Details");
+  await expect(page.locator(".message-detail-header")).toHaveCSS("border-bottom-width", "0px");
   await metaDetails.locator("summary").click();
   await expect(metaDetails).toHaveJSProperty("open", true);
   const size = page.locator(".message-meta dt").filter({ hasText: /^Größe$/ }).locator("+ dd");
@@ -655,7 +649,12 @@ test("styles message detail and compose editor for dark mode", async ({ page }) 
   const reply = page.getByRole("button", { name: "Antworten", exact: true });
   await expect(reply).toHaveCSS("background-color", "rgb(34, 55, 46)");
   await expect(reply).toHaveCSS("color", "rgb(223, 243, 232)");
-  await expect(page.locator(".attachment-sticker").first()).toHaveCSS("background-color", "rgb(33, 55, 46)");
+  const attachmentTrigger = page.getByRole("button", { name: "Anhänge", exact: true });
+  await expect(attachmentTrigger).toHaveCSS("background-color", "rgb(34, 55, 46)");
+  await attachmentTrigger.click();
+  const attachmentMenu = page.getByRole("menu", { name: "Anhänge" });
+  await expect(attachmentMenu).toHaveCSS("background-color", "rgb(24, 43, 36)");
+  await page.keyboard.press("Escape");
   await expect(page.locator("iframe.message-html-frame")).toHaveCSS("border-color", "rgb(54, 80, 71)");
 
   await reply.click();
@@ -673,23 +672,45 @@ test("styles message detail and compose editor for dark mode", async ({ page }) 
   await expect(page.locator(".emoji-search")).toHaveCSS("background-color", "rgb(16, 32, 25)");
 });
 
+test("fills formatted content to the bottom for messages without attachments", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.goto("/?folder=Haus");
+  await page.getByRole("button", { name: "Regal" }).click();
+  const content = page.locator(".message-detail-content");
+  const frame = page.locator("iframe.message-html-frame");
+  await expect(frame).toBeVisible();
+  await expect(page.getByRole("button", { name: "Anhänge", exact: true })).toHaveCount(0);
+  const contentBox = (await content.boundingBox())!;
+  const frameBox = (await frame.boundingBox())!;
+  const bottomPadding = await content.evaluate(element => parseFloat(getComputedStyle(element).paddingBottom));
+  expect(Math.abs(contentBox.y + contentBox.height - bottomPadding - frameBox.y - frameBox.height)).toBeLessThan(2);
+});
+
 test("offers reply and forward in the message detail view", async ({ page }) => {
   await page.goto("/?folderId=1");
   await page.getByRole("button", { name: /Garten Plan/ }).click();
   const reply = page.getByRole("button", { name: "Antworten", exact: true });
   await expect(reply).toBeVisible();
+  await expect(reply).toHaveAttribute("title", "Antworten");
+  await expect(reply).toHaveText("");
   await expect(reply.locator("svg.button-icon")).toBeVisible();
   await expect(reply.locator("svg.button-icon path").first()).toHaveJSProperty("namespaceURI", "http://www.w3.org/2000/svg");
   const forward = page.getByRole("button", { name: "Weiterleiten", exact: true });
   await expect(forward).toBeVisible();
+  await expect(forward).toHaveAttribute("title", "Weiterleiten");
   await expect(forward.locator("svg.button-icon")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Original als .eml laden" }).locator("svg.button-icon")).toBeVisible();
+  const originalLink = page.getByRole("link", { name: "Original als .eml laden" });
+  await expect(originalLink).toHaveAttribute("title", "Original als .eml laden");
+  await expect(originalLink.locator("svg.button-icon")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Löschen", exact: true })).toHaveAttribute("title", "Löschen");
   await expect(page.getByRole("button", { name: "Löschen", exact: true }).locator("svg.button-icon")).toBeVisible();
   const back = page.locator(".message-detail-header .detail-actions")
     .getByRole("button", { name: /Zur Nachrichtenliste/ });
   await expect(back).toBeVisible();
+  await expect(back).toHaveAttribute("title", "Zur Nachrichtenliste");
   await expect(back.locator("svg.button-icon")).toBeVisible();
   const textToggle = page.getByRole("button", { name: "Textansicht", exact: true });
+  await expect(textToggle).toHaveAttribute("title", "Textansicht");
   await expect(textToggle.locator("svg.button-icon")).toBeVisible();
   const htmlFrame = page.locator("iframe.message-html-frame");
   await expect(htmlFrame).toBeVisible();
@@ -701,6 +722,7 @@ test("offers reply and forward in the message detail view", async ({ page }) => 
   await expect(htmlFrame).toHaveCount(0);
   await expect(page.locator(".message-body")).toBeVisible();
   const formatted = page.getByRole("button", { name: "Formatierte Ansicht", exact: true });
+  await expect(formatted).toHaveAttribute("title", "Formatierte Ansicht");
   await expect(formatted.locator("svg.button-icon")).toBeVisible();
   await formatted.click();
   await expect(htmlFrame).toBeVisible();

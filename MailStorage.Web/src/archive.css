@@ -478,14 +478,46 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .message-detail-header {
   flex: none;
   padding: 14px 22px 10px;
-  border-bottom: 1px solid var(--line);
   background: var(--panel-background);
 }
 .message-detail-header > p { margin: 8px 0 0; }
 .compose-header h2 { margin-bottom: 0; }
 .message-detail-header h2 { margin: 0 0 6px; overflow-wrap: anywhere; }
 .message-detail-meta { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
-.message-detail-meta summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; cursor: pointer; }
+.message-detail-meta summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin-left: -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.message-detail-meta summary::-webkit-details-marker { display: none; }
+.message-detail-meta summary:hover { background: var(--button-hover); color: var(--panel-foreground); }
+.message-meta-summary-sender, .message-meta-summary-date {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message-meta-summary-toggle { margin-left: 2px; font-weight: 650; color: var(--panel-foreground); }
+.message-detail-meta summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform .15s ease;
+}
+.message-detail-meta[open] summary::after { transform: translateY(1px) rotate(-135deg); }
 .message-detail-meta .message-meta {
   margin: 8px 0 0;
   padding: 10px 12px;
@@ -495,12 +527,20 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   color: var(--panel-foreground);
 }
 .message-detail-header .detail-actions { margin: 8px 0 0; }
-.message-detail-content { flex: 1; min-height: 0; overflow: auto; padding: 16px 22px 22px; }
-.message-detail-content .message-body { border-top: 0; padding-top: 0; }
-.message-detail-content > .message-attachments:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+.message-detail-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 22px 22px;
+}
+.message-detail-content .message-body { flex: 1 0 auto; border-top: 0; padding-top: 0; }
 .detail-card h2 { overflow-wrap: anywhere; }
 .detail-action { display: inline-flex; align-items: center; gap: 6px; }
+.detail-action.icon-button { gap: 0; padding: 6px 8px; }
 .button-icon { flex: none; width: 16px; height: 16px; }
+mail-attachment-list { display: inline-flex; }
 .detail-back { margin-bottom: 4px; }
 .message-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 17px; font-size: 14px; }
 .message-meta dt { color: var(--muted); }
@@ -697,8 +737,9 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .message-body { border-top: 1px solid var(--line); padding-top: 20px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .message-html-frame {
   display: block;
+  flex: 1 0 auto;
   width: 100%;
-  height: clamp(420px, 65vh, 760px);
+  min-height: 320px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
@@ -914,6 +955,14 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
 .message-menu > button:hover, .message-menu > button:focus-visible,
 .rule-menu > button:hover, .rule-menu > button:focus-visible { background: #ebf4ed; outline-offset: -2px; }
 .folder-menu > .folder-menu-delete, .rule-menu > .rule-menu-delete { color: #9e3027; }
+.attachment-menu {
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: min(420px, calc(100vh - 16px));
+  overflow-y: auto;
+}
+.attachment-menu > a { display: flex; align-items: center; gap: 8px; }
+.attachment-menu-separator { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 .settings-card .folder-menu, .settings-card .rule-menu, .detail-card .attachment-menu {
   border-color: var(--panel-line);
   background: var(--panel-background);
