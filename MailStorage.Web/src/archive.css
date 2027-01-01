@@ -545,8 +545,6 @@ mail-attachment-list {
   display: inline-flex;
   align-items: center;
   margin-left: auto;
-  padding-left: 8px;
-  border-left: 1px solid var(--line);
 }
 .detail-back { margin-bottom: 4px; }
 .message-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 17px; font-size: 14px; }

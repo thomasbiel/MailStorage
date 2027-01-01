@@ -511,7 +511,7 @@ test("shows attachments in a dropdown and opens files or saves all as ZIP", asyn
   await expect(trigger.locator("svg.button-icon")).toBeVisible();
   const deleteButton = page.getByRole("button", { name: "Löschen", exact: true });
   expect((await trigger.boundingBox())!.x).toBeGreaterThan((await deleteButton.boundingBox())!.x);
-  await expect(page.locator("mail-attachment-list")).toHaveCSS("border-left-width", "1px");
+  await expect(page.locator("mail-attachment-list")).toHaveCSS("border-left-width", "0px");
   await expect(page.locator(".message-attachments")).toHaveCount(0);
 
   await trigger.click();
