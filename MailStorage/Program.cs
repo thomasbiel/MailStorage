@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MailKit.Security;
 using MailStorage;
+using Microsoft.Extensions.Logging.EventLog;
 using Microsoft.Extensions.Options;
 
 var isImport = args.Length > 0 && args[0] == ArchiveImportCommand.CommandName;
@@ -14,6 +15,21 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
     .AddEnvironmentVariables()
     .AddCommandLine(configurationArgs);
 builder.Services.AddWindowsService(options => options.ServiceName = builder.Environment.ApplicationName);
+if (OperatingSystem.IsWindows())
+{
+    builder.Logging.AddFilter<EventLogLoggerProvider>(null, LogLevel.None);
+}
+
+if (!isImport && !isPop3Command)
+{
+    builder.Services.AddSingleton<ILoggerProvider>(services =>
+    {
+        var directory = ResolveStorageDirectory(services);
+        Directory.CreateDirectory(directory);
+        return new FileLoggerProvider(Path.Combine(directory, FileLoggerProvider.DefaultLogFileName));
+    });
+}
+
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(
         new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
@@ -50,9 +66,7 @@ builder.Services.AddSingleton(services => new EmailSender(
 builder.Services.AddSingleton<Pop3AccountCommand>();
 builder.Services.AddSingleton(services =>
 {
-    var settings = services.GetRequiredService<IOptions<ArchiveStorageOptions>>().Value;
-    var environment = services.GetRequiredService<IHostEnvironment>();
-    var directory = settings.ResolveStoragePath(environment.ContentRootPath);
+    var directory = ResolveStorageDirectory(services);
     Directory.CreateDirectory(directory);
     return new ArchiveDatabase(Path.Combine(directory, "mailstorage.sqlite"));
 });
@@ -105,3 +119,10 @@ app.UseStaticFiles();
 app.MapArchiveEndpoints();
 await app.RunAsync();
 return 0;
+
+static string ResolveStorageDirectory(IServiceProvider services)
+{
+    var settings = services.GetRequiredService<IOptions<ArchiveStorageOptions>>().Value;
+    var environment = services.GetRequiredService<IHostEnvironment>();
+    return settings.ResolveStoragePath(environment.ContentRootPath);
+}

@@ -131,7 +131,9 @@ Die Datenbank liegt im unter `StoragePath` konfigurierten Verzeichnis und bleibt
 
 ### Protokolle und Fehleranalyse
 
-- Windows-Ereignisprotokoll: **Anwendung** (Event Viewer bzw. `Get-WinEvent -LogName Application -MaxEvents 50`)
+- Logdatei: `<StoragePath>\mailstorage.log` (im Beispiel: `D:\workdir\mailstorage.log`)
+- Rotation: maximal 5 MB pro Datei, bis zu 5 rotierte Dateien `mailstorage.1.log` bis `mailstorage.5.log`
+- Live mitlesen: `Get-Content "D:\workdir\mailstorage.log" -Wait -Tail 50`
 - Dienststatus: `sc.exe query MailStorage`
 - Dienstkonfiguration: `sc.exe qc MailStorage`
 - Portprüfung: `Get-NetTCPConnection -LocalPort 11411 -State Listen`
