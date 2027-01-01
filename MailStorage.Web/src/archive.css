@@ -168,7 +168,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.folder-unread[data-unread] { font-weight: 700; }
+.folder-name[data-unread], .folder-unread[data-unread] { font-weight: 700; }
 .folder-row { display: grid; grid-template-columns: minmax(0, 1fr) 24px; gap: 3px; margin-bottom: 4px; position: relative; }
 .folder-row .folder-button { margin-bottom: 0; }
 .folder-row.folder-before::before, .folder-row.folder-after::after {

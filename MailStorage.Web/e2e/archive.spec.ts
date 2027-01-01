@@ -443,7 +443,9 @@ test("emphasizes unread folder counts and large mail sizes", async ({ page }) =>
   const inboxUnread = folder(page, "Inbox").locator(".folder-unread");
   await expect(inboxUnread).toHaveText("1");
   await expect(inboxUnread).toHaveCSS("font-weight", "700");
+  await expect(folder(page, "Inbox").locator(".folder-name")).toHaveCSS("font-weight", "700");
   await expect(folder(page, "Gesendet").locator(".folder-unread")).toHaveCSS("font-weight", "400");
+  await expect(folder(page, "Gesendet").locator(".folder-name")).toHaveCSS("font-weight", "400");
   const largeSize = page.getByRole("row", { name: /Neue Mail/ }).locator(".message-size");
   await expect(largeSize).toHaveText("1,5 MB");
   await expect(largeSize).toHaveCSS("font-weight", "700");
