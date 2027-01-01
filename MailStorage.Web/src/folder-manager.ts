@@ -75,7 +75,8 @@ export class FolderManager extends LitElement {
     const id = folder.id;
     if (this.editing === id) {
       return html`
-        <tr class="managed-folder" ?data-striped=${index % 2 === 1}>
+        <tr class="managed-folder" ?data-striped=${index % 2 === 1}
+        ?data-active=${this.selection?.id === id || this.confirming === id || this.dissolving === id}>
           <td colspan="4">
             <form class="folder-form-controls" @submit=${(event: SubmitEvent) => this.rename(event, id)}>
               <label class="sr-only" for="edit-folder">Name für ${folder.name}</label>
@@ -90,7 +91,8 @@ export class FolderManager extends LitElement {
     }
 
     return html`
-      <tr class="managed-folder" ?data-striped=${index % 2 === 1}>
+      <tr class="managed-folder" ?data-striped=${index % 2 === 1}
+        ?data-active=${this.selection?.id === id || this.confirming === id || this.dissolving === id}>
         <td class="managed-folder-name-cell">
           <span class="managed-folder-name">${folder.name}</span>
         </td>

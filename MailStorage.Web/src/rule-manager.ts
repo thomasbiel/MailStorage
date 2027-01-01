@@ -307,7 +307,8 @@ export class RuleManager extends LitElement {
   private renderRule(rule: MailRule, index: number) {
     const account = this.accounts.find(candidate => candidate.id === rule.accountId);
     return html`
-      <tr class="managed-rule" ?data-striped=${index % 2 === 1}>
+      <tr class="managed-rule" ?data-striped=${index % 2 === 1}
+        ?data-active=${this.selection?.id === rule.id || this.confirmingDelete === rule.id}>
         <th scope="row">${rule.name}</th>
         <td>${rule.isEnabled ? "Aktiv" : "Deaktiviert"}</td>
         <td>
@@ -318,7 +319,7 @@ export class RuleManager extends LitElement {
         <td>${rule.targetFolderName ?? "–"}</td>
         <td>${account?.displayName ?? "Alle Konten"}</td>
         <td>${rule.markAsRead ? "Ja" : "Nein"}</td>
-        <td>
+        <td class="managed-rule-actions">
           <button type="button" class="secondary-button rule-menu-trigger" popovertarget="rule-menu"
             aria-label=${`Aktionen für ${rule.name}`} aria-haspopup="menu" aria-controls="rule-menu"
             aria-expanded=${this.selection?.id === rule.id} ?disabled=${this.saving}

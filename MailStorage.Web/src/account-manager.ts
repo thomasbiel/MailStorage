@@ -217,7 +217,8 @@ export class AccountManager extends LitElement {
       ? formatLastFetch(account.lastFetchAt, account.lastFetchStatus)
       : "-";
     return html`
-      <tr class="managed-account" ?data-striped=${index % 2 === 1}>
+      <tr class="managed-account" ?data-striped=${index % 2 === 1}
+        ?data-active=${this.confirmingDelete === account.id}>
         <th scope="row"><span class="managed-account-name">${account.displayName}</span></th>
         <td>${account.accountType === "pop3" ? "POP3" : "Archiv"}</td>
         <td>

@@ -801,6 +801,21 @@ mail-attachment-list {
 .managed-account-table tbody tr[data-striped] {
   background: var(--panel-stripe);
 }
+.managed-folder-actions, .managed-rule-actions, .managed-account-actions {
+  opacity: 0;
+  transition: opacity .12s ease;
+}
+.managed-folder:hover .managed-folder-actions, .managed-folder:focus-within .managed-folder-actions,
+.managed-folder[data-active] .managed-folder-actions,
+.managed-rule:hover .managed-rule-actions, .managed-rule:focus-within .managed-rule-actions,
+.managed-rule[data-active] .managed-rule-actions,
+.managed-account:hover .managed-account-actions, .managed-account:focus-within .managed-account-actions,
+.managed-account[data-active] .managed-account-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .managed-folder-actions, .managed-rule-actions, .managed-account-actions { opacity: 1; }
+}
 .managed-folder-table th:nth-child(2), .managed-folder-table td:nth-child(2) { width: 100px; }
 .managed-folder-table th:nth-child(3), .managed-folder-table td:nth-child(3) { width: 110px; }
 .managed-folder-table th:last-child, .managed-folder-table td:last-child { width: 1%; text-align: right; white-space: nowrap; }

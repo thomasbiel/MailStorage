@@ -1314,6 +1314,52 @@ test("matches folder and rule row heights and stripes alternating rows", async (
   expect(folderPlain).not.toBe(folderStriped);
 });
 
+test("shows settings row actions only for the hovered or focused row", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    for (const name of ["Alpha", "Beta"]) {
+      await fetch("/api/rules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          accountId: null,
+          targetFolderId: 1,
+          markAsRead: false,
+          isEnabled: true,
+          conditions: [{ field: "subject", operator: "contains", value: "x" }]
+        })
+      });
+    }
+  });
+
+  await page.getByRole("button", { name: "Ordner", exact: true }).click();
+  const folderRows = page.locator(".managed-folder");
+  const folderActions = page.locator(".managed-folder-actions");
+  await expect(folderActions.nth(0)).toHaveCSS("opacity", "0");
+  await folderRows.nth(0).hover();
+  await expect(folderActions.nth(0)).toHaveCSS("opacity", "1");
+  await expect(folderActions.nth(1)).toHaveCSS("opacity", "0");
+  await folderActions.nth(1).getByRole("button").focus();
+  await expect(folderActions.nth(1)).toHaveCSS("opacity", "1");
+
+  await page.getByRole("button", { name: "Regeln", exact: true }).click();
+  const ruleRows = page.locator(".managed-rule");
+  const ruleActions = page.locator(".managed-rule-table .managed-rule-actions");
+  await expect(ruleActions.nth(0)).toHaveCSS("opacity", "0");
+  await ruleRows.nth(0).hover();
+  await expect(ruleActions.nth(0)).toHaveCSS("opacity", "1");
+  await expect(ruleActions.nth(1)).toHaveCSS("opacity", "0");
+
+  await page.getByRole("button", { name: "Konten", exact: true }).click();
+  const accountRows = page.locator(".managed-account");
+  const accountActions = page.locator(".managed-account-actions");
+  await expect(accountActions.nth(0)).toHaveCSS("opacity", "0");
+  await accountRows.nth(0).hover();
+  await expect(accountActions.nth(0)).toHaveCSS("opacity", "1");
+  await expect(accountActions.nth(1)).toHaveCSS("opacity", "0");
+});
+
 test("styles all settings views for dark mode and stripes account rows", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
