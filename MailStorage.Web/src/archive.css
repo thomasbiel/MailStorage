@@ -474,6 +474,30 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   flex-direction: column;
   min-height: 0;
 }
+.detail-view-card { display: flex; flex: 1; flex-direction: column; padding: 0; overflow: hidden; }
+.message-detail-header {
+  flex: none;
+  padding: 14px 22px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-background);
+}
+.message-detail-header > p { margin: 8px 0 0; }
+.compose-header h2 { margin-bottom: 0; }
+.message-detail-header h2 { margin: 0 0 6px; overflow-wrap: anywhere; }
+.message-detail-meta { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.message-detail-meta summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; cursor: pointer; }
+.message-detail-meta .message-meta {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-stripe);
+  color: var(--panel-foreground);
+}
+.message-detail-header .detail-actions { margin: 8px 0 0; }
+.message-detail-content { flex: 1; min-height: 0; overflow: auto; padding: 16px 22px 22px; }
+.message-detail-content .message-body { border-top: 0; padding-top: 0; }
+.message-detail-content > .message-attachments:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
 .detail-card h2 { overflow-wrap: anywhere; }
 .detail-action { display: inline-flex; align-items: center; gap: 6px; }
 .button-icon { flex: none; width: 16px; height: 16px; }

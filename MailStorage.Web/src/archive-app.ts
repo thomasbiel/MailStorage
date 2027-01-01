@@ -56,7 +56,7 @@ export class ArchiveApp extends LitElement {
   @state() private accessor notice = "";
   @state() private accessor showFolders = false;
   @state() private accessor movingToTrash = new Set<number>();
-  @state() private accessor detailHtmlView = false;
+  @state() private accessor detailHtmlView = true;
   @state() private accessor managingFolders = false;
   @state() private accessor managingRules = false;
   @state() private accessor managingAccounts = false;
@@ -324,12 +324,13 @@ export class ArchiveApp extends LitElement {
       ? "Neue E-Mail"
       : this.composition?.mode === "reply" ? "Antworten" : "Weiterleiten";
     return html`
-      <section class="detail-card">
-        <button type="button" class="secondary-button detail-back" ?disabled=${this.sending}
-          @click=${this.closeCompose}>← Zur Nachrichtenliste</button>
-        <h2>${title}</h2>
-        ${this.composeError ? html`<p role="alert">${this.composeError}</p>` : nothing}
+      <section class="detail-card detail-view-card">
+        <header class="message-detail-header compose-header">
+          <h2>${title}</h2>
+          ${this.composeError ? html`<p role="alert">${this.composeError}</p>` : nothing}
+        </header>
         ${draft ? html`
+          <div class="message-detail-content">
           <form class="compose-form" @submit=${this.sendCompose}>
             <label for="compose-to">An</label>
             <input id="compose-to" name="to" .value=${draft.to ?? ""} required ?disabled=${this.sending}>
@@ -377,10 +378,15 @@ export class ArchiveApp extends LitElement {
               <button type="submit" class="secondary-button" ?disabled=${this.sending || !draft.canSend}>Senden</button>
               <button type="button" class="secondary-button" ?disabled=${this.sending}
                 @click=${this.requestCancelCompose}>Abbrechen</button>
+              <button type="button" class="secondary-button detail-action" ?disabled=${this.sending}
+                @click=${this.closeCompose}>${backIcon} Zur Nachrichtenliste</button>
             </div>
           </form>
           <mail-emoji-picker @emoji-select=${this.insertEmoji}></mail-emoji-picker>
-        ` : !this.composeError ? html`<p role="status">Entwurf wird vorbereitet …</p>` : nothing}
+          </div>
+        ` : !this.composeError ? html`
+          <div class="message-detail-content"><p role="status">Entwurf wird vorbereitet …</p></div>
+        ` : nothing}
       </section>
     `;
   }
@@ -675,65 +681,81 @@ export class ArchiveApp extends LitElement {
     const detail = this.detail;
     const size = detail?.message.sizeBytes;
     return html`
-      <section class="detail-card">
-        <button class="secondary-button detail-back detail-action" @click=${this.closeDetail}>
-          ${backIcon} Zur Nachrichtenliste
-        </button>
-        ${this.detailError ? html`<p role="alert">${this.detailError}</p>` : nothing}
-        ${!detail && !this.detailError ? html`<p role="status">Nachricht wird geladen …</p>` : nothing}
+      <section class="detail-card detail-view-card">
         ${detail ? html`
-          <h2>${detail.message.subject || "(Ohne Betreff)"}</h2>
-          <dl class="message-meta">
-            <dt>Absender</dt><dd>${detail.message.sender || "–"}</dd>
-            <dt>Empfänger</dt><dd>${detail.recipients || "–"}</dd>
-            <dt>Eingangsdatum</dt><dd>${formatMailDate(detail.message.receivedAt)}</dd>
-            <dt>Größe</dt><dd ?data-large=${isLargeMailSize(size)}
-              title=${size == null ? nothing : `${size} B`}>${formatMailSize(size)}</dd>
-            <dt>Ordner</dt><dd>${detail.folder}</dd>
-          </dl>
-          <div class="detail-actions">
-            <button type="button" class="secondary-button detail-action"
-              @click=${() => this.composeFromMessage(detail.message.id, "reply")}>
-              ${replyIcon} Antworten
-            </button>
-            <button type="button" class="secondary-button detail-action"
-              @click=${() => this.composeFromMessage(detail.message.id, "forward")}>
-              ${forwardIcon} Weiterleiten
-            </button>
-            <a class="secondary-button detail-action" href=${`/api/messages/${detail.message.id}/eml`}>
-              ${downloadIcon} Original als .eml laden
-            </a>
-            <button type="button" class="secondary-button detail-action" ?aria-pressed=${this.detailHtmlView}
-              @click=${() => { this.detailHtmlView = !this.detailHtmlView; }}>
-              ${this.detailHtmlView ? textIcon : viewIcon}
-              ${this.detailHtmlView ? "Textansicht" : "Formatierte Ansicht"}
-            </button>
-            <label>
-                <span class="sr-only">In Ordner verschieben</span>
-                <select aria-label="In Ordner verschieben" @change=${this.moveFromSelect}>
-                  <option value="">In Ordner verschieben</option>
-                  ${this.folders.filter(folder => folder.type !== "trash" && folder.id !== detail.folderId).map(folder => html`
-                    <option value=${folder.id}>${folder.name}</option>
-                  `)}
-                </select>
-            </label>
-            ${detail.folderType === "trash" ? nothing : html`
-              <button class="secondary-button delete-button detail-action" title="In den Papierkorb verschieben"
-                ?disabled=${this.movingToTrash.has(detail.message.id)}
-                @click=${() => this.moveToTrash(detail.message.id)}>
-                ${trashIcon} Löschen
+          <header class="message-detail-header">
+            <h2>${detail.message.subject || "(Ohne Betreff)"}</h2>
+            <details class="message-detail-meta" title="Nachrichtendetails ein- oder ausblenden">
+              <summary>
+                <span class="message-meta-summary-sender">${detail.message.sender || "–"}</span>
+                <span class="message-meta-summary-date">${formatMailDate(detail.message.receivedAt)}</span>
+              </summary>
+              <dl class="message-meta">
+                <dt>Absender</dt><dd>${detail.message.sender || "–"}</dd>
+                <dt>Empfänger</dt><dd>${detail.recipients || "–"}</dd>
+                <dt>Eingangsdatum</dt><dd>${formatMailDate(detail.message.receivedAt)}</dd>
+                <dt>Größe</dt><dd ?data-large=${isLargeMailSize(size)}
+                  title=${size == null ? nothing : `${size} B`}>${formatMailSize(size)}</dd>
+                <dt>Ordner</dt><dd>${detail.folder}</dd>
+              </dl>
+            </details>
+            <div class="detail-actions">
+              <button type="button" class="secondary-button detail-action" @click=${this.closeDetail}>
+                ${backIcon} Zur Nachrichtenliste
               </button>
+              <button type="button" class="secondary-button detail-action"
+                @click=${() => this.composeFromMessage(detail.message.id, "reply")}>
+                ${replyIcon} Antworten
+              </button>
+              <button type="button" class="secondary-button detail-action"
+                @click=${() => this.composeFromMessage(detail.message.id, "forward")}>
+                ${forwardIcon} Weiterleiten
+              </button>
+              <a class="secondary-button detail-action" href=${`/api/messages/${detail.message.id}/eml`}>
+                ${downloadIcon} Original als .eml laden
+              </a>
+              <button type="button" class="secondary-button detail-action" ?aria-pressed=${this.detailHtmlView}
+                @click=${() => { this.detailHtmlView = !this.detailHtmlView; }}>
+                ${this.detailHtmlView ? textIcon : viewIcon}
+                ${this.detailHtmlView ? "Textansicht" : "Formatierte Ansicht"}
+              </button>
+              <label>
+                  <span class="sr-only">In Ordner verschieben</span>
+                  <select aria-label="In Ordner verschieben" @change=${this.moveFromSelect}>
+                    <option value="">In Ordner verschieben</option>
+                    ${this.folders.filter(folder => folder.type !== "trash" && folder.id !== detail.folderId).map(folder => html`
+                      <option value=${folder.id}>${folder.name}</option>
+                    `)}
+                  </select>
+              </label>
+              ${detail.folderType === "trash" ? nothing : html`
+                <button class="secondary-button delete-button detail-action" title="In den Papierkorb verschieben"
+                  ?disabled=${this.movingToTrash.has(detail.message.id)}
+                  @click=${() => this.moveToTrash(detail.message.id)}>
+                  ${trashIcon} Löschen
+                </button>
+              `}
+            </div>
+          </header>
+          <div class="message-detail-content">
+            ${this.renderAttachments(detail)}
+            ${this.detailHtmlView ? html`
+              <iframe class="message-html-frame" src=${`/api/messages/${detail.message.id}/html`}
+                title="Formatierte Ansicht der Nachricht" referrerpolicy="no-referrer"
+                sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+            ` : html`
+              <div class="message-body">${this.renderBody(detail.body)}</div>
             `}
           </div>
-          ${this.renderAttachments(detail)}
-          ${this.detailHtmlView ? html`
-            <iframe class="message-html-frame" src=${`/api/messages/${detail.message.id}/html`}
-              title="Formatierte Ansicht der Nachricht" referrerpolicy="no-referrer"
-              sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
-          ` : html`
-            <div class="message-body">${this.renderBody(detail.body)}</div>
-          `}
-        ` : nothing}
+        ` : html`
+          <header class="message-detail-header">
+            <button type="button" class="secondary-button detail-action" @click=${this.closeDetail}>
+              ${backIcon} Zur Nachrichtenliste
+            </button>
+            ${this.detailError ? html`<p role="alert">${this.detailError}</p>` : nothing}
+            ${!this.detailError ? html`<p role="status">Nachricht wird geladen …</p>` : nothing}
+          </header>
+        `}
       </section>
     `;
   }
@@ -1004,7 +1026,7 @@ export class ArchiveApp extends LitElement {
   private openMessage(event: CustomEvent<number>) {
     this.activeId = event.detail;
     this.detail = undefined;
-    this.detailHtmlView = false;
+    this.detailHtmlView = true;
     void this.loadDetail(event.detail);
   }
 
@@ -1013,7 +1035,7 @@ export class ArchiveApp extends LitElement {
     this.activeId = undefined;
     this.detail = undefined;
     this.detailError = "";
-    this.detailHtmlView = false;
+    this.detailHtmlView = true;
   }
 
   private async dropFolder(event: CustomEvent<{ ids: readonly number[]; folder: ArchiveFolder }>) {

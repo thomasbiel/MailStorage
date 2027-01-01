@@ -613,9 +613,23 @@ test("opening a message marks it read and makes only web or mail links clickable
 
   const saved = page.waitForResponse(response => response.url().endsWith("/messages/1/read") && response.ok());
   await subject.click();
+  const metaDetails = page.locator(".message-detail-meta");
+  await expect(metaDetails).not.toHaveJSProperty("open", true);
+  await expect(metaDetails.locator("summary")).toContainText("Ada");
+  await metaDetails.locator("summary").click();
+  await expect(metaDetails).toHaveJSProperty("open", true);
   const size = page.locator(".message-meta dt").filter({ hasText: /^Größe$/ }).locator("+ dd");
   await expect(size).toHaveText("2,4 kB");
   await expect(size).toHaveAttribute("title", "2400 B");
+  await expect(page.locator(".detail-view-card")).toHaveCSS("overflow", "hidden");
+  await expect(page.locator(".message-detail-header .detail-actions").getByRole("button", { name: /Zur Nachrichtenliste/ }))
+    .toBeVisible();
+  await expect(page.locator("iframe.message-html-frame")).toBeVisible();
+  await expect(page.locator(".message-body")).toHaveCount(0);
+  const headerTop = (await page.locator(".message-detail-header").boundingBox())!.y;
+  await page.locator(".message-detail-content").evaluate(content => { content.scrollTop = content.scrollHeight; });
+  expect(Math.abs((await page.locator(".message-detail-header").boundingBox())!.y - headerTop)).toBeLessThan(1);
+  await page.getByRole("button", { name: "Textansicht", exact: true }).click();
   const bodyLink = page.getByRole("link", { name: "https://example.test/termine" });
   await expect(bodyLink).toHaveAttribute("href", "https://example.test/termine");
   await expect(bodyLink).toHaveAttribute("target", "_blank");
@@ -642,7 +656,6 @@ test("styles message detail and compose editor for dark mode", async ({ page }) 
   await expect(reply).toHaveCSS("background-color", "rgb(34, 55, 46)");
   await expect(reply).toHaveCSS("color", "rgb(223, 243, 232)");
   await expect(page.locator(".attachment-sticker").first()).toHaveCSS("background-color", "rgb(33, 55, 46)");
-  await page.getByRole("button", { name: "Formatierte Ansicht", exact: true }).click();
   await expect(page.locator("iframe.message-html-frame")).toHaveCSS("border-color", "rgb(54, 80, 71)");
 
   await reply.click();
@@ -672,21 +685,25 @@ test("offers reply and forward in the message detail view", async ({ page }) => 
   await expect(forward.locator("svg.button-icon")).toBeVisible();
   await expect(page.getByRole("link", { name: "Original als .eml laden" }).locator("svg.button-icon")).toBeVisible();
   await expect(page.getByRole("button", { name: "Löschen", exact: true }).locator("svg.button-icon")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Zur Nachrichtenliste/ }).locator("svg.button-icon")).toBeVisible();
-  const formatted = page.getByRole("button", { name: "Formatierte Ansicht", exact: true });
-  await expect(formatted.locator("svg.button-icon")).toBeVisible();
-  await expect(page.locator(".message-body")).toBeVisible();
-  await expect(page.locator("iframe.message-html-frame")).toHaveCount(0);
-  await formatted.click();
+  const back = page.locator(".message-detail-header .detail-actions")
+    .getByRole("button", { name: /Zur Nachrichtenliste/ });
+  await expect(back).toBeVisible();
+  await expect(back.locator("svg.button-icon")).toBeVisible();
+  const textToggle = page.getByRole("button", { name: "Textansicht", exact: true });
+  await expect(textToggle.locator("svg.button-icon")).toBeVisible();
   const htmlFrame = page.locator("iframe.message-html-frame");
   await expect(htmlFrame).toBeVisible();
   await expect(htmlFrame).toHaveAttribute("src", "/api/messages/1/html");
   await expect(htmlFrame).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
   await expect(page.frameLocator("iframe.message-html-frame").getByText("Formatierte Mail")).toBeVisible();
   await expect(page.locator(".message-body")).toHaveCount(0);
-  await page.getByRole("button", { name: "Textansicht", exact: true }).click();
+  await textToggle.click();
   await expect(htmlFrame).toHaveCount(0);
   await expect(page.locator(".message-body")).toBeVisible();
+  const formatted = page.getByRole("button", { name: "Formatierte Ansicht", exact: true });
+  await expect(formatted.locator("svg.button-icon")).toBeVisible();
+  await formatted.click();
+  await expect(htmlFrame).toBeVisible();
   await reply.click();
   await expect(page.getByRole("heading", { name: "Antworten" })).toBeVisible();
   await expect(page.getByLabel("An", { exact: true })).toHaveValue("antwort@example.test");
