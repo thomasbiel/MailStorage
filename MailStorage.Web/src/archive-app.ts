@@ -734,7 +734,6 @@ export class ArchiveApp extends LitElement {
                 @click=${() => { this.detailHtmlView = !this.detailHtmlView; }}>
                 ${this.detailHtmlView ? textIcon : viewIcon}
               </button>
-              ${this.renderAttachments(detail)}
               <button type="button" class="secondary-button detail-action icon-button move-menu-trigger"
                 title="In Ordner verschieben" aria-label="In Ordner verschieben" aria-haspopup="menu"
                 aria-expanded=${this.moveMenuOpen} aria-controls="move-menu" popovertarget="move-menu"
@@ -755,6 +754,7 @@ export class ArchiveApp extends LitElement {
                   ${trashIcon}
                 </button>
               `}
+              ${this.renderAttachments(detail)}
             </div>
           </header>
           <div class="message-detail-content">

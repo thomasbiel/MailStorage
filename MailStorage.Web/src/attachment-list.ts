@@ -60,10 +60,10 @@ export class AttachmentList extends LitElement {
   protected override render() {
     const messageUrl = `/api/messages/${this.messageId}`;
     return html`
-      <button type="button" class="secondary-button detail-action icon-button attachment-trigger"
+      <button type="button" class="secondary-button detail-action attachment-trigger"
         title="Anhänge" aria-label="Anhänge" aria-haspopup="menu" aria-expanded=${this.open}
         aria-controls="attachment-menu" popovertarget="attachment-menu">
-        ${attachmentIcon}
+        ${attachmentIcon} Anhänge
       </button>
       <div class="attachment-menu" id="attachment-menu" popover="auto" role="menu" aria-label="Anhänge"
         @toggle=${this.onMenuToggle} @keydown=${this.onMenuKey}>

@@ -61,6 +61,7 @@ export class MessageList extends LitElement {
         <tbody>
           ${this.messages.map(message => html`
             <tr draggable=${String(this.canDrag)} ?data-marked=${this.markedIds.has(message.id)}
+              @click=${(event: MouseEvent) => this.openRow(event, message.id)}
               @contextmenu=${(event: MouseEvent) => this.openMenu(event, message.id)}
               @keydown=${(event: KeyboardEvent) => {
                 if (isContextMenuShortcut(event)) void this.openMenu(event, message.id);
@@ -70,14 +71,15 @@ export class MessageList extends LitElement {
               }}>
               <td class="message-selection">
                 <input type="checkbox" aria-label=${`Mail auswählen: ${message.subject || "(Ohne Betreff)"}`}
-                  .checked=${this.markedIds.has(message.id)} @change=${() => this.toggleMarked(message.id)}>
+                  .checked=${this.markedIds.has(message.id)}
+                  @click=${(event: MouseEvent) => event.stopPropagation()}
+                  @change=${() => this.toggleMarked(message.id)}>
               </td>
               <td>
                 <button class="message-subject" ?data-unread=${!message.isRead}
                   title=${message.subject || "(Ohne Betreff)"}
                   aria-keyshortcuts="Shift+F10" aria-haspopup="menu" aria-controls="message-menu"
-                  aria-expanded=${this.selection?.id === message.id}
-                  @click=${() => this.emit("message-open", message.id)}>
+                  aria-expanded=${this.selection?.id === message.id}>
                   ${message.isRead ? nothing : html`<span class="sr-only">Ungelesen: </span>`}
                   ${message.subject || "(Ohne Betreff)"}
                 </button>
@@ -118,6 +120,15 @@ export class MessageList extends LitElement {
         ` : nothing}
       </div>
     `;
+  }
+
+  private openRow(event: MouseEvent, id: number) {
+    const target = event.target;
+    if (target instanceof Element && target.closest("input, a, select, label")) {
+      return;
+    }
+
+    this.emit("message-open", id);
   }
 
   private toggleAll() {

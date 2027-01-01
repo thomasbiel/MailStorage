@@ -507,7 +507,11 @@ test("shows attachments in a dropdown and opens files or saves all as ZIP", asyn
   const trigger = page.getByRole("button", { name: "Anhänge", exact: true });
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute("title", "Anhänge");
+  await expect(trigger).toContainText("Anhänge");
   await expect(trigger.locator("svg.button-icon")).toBeVisible();
+  const deleteButton = page.getByRole("button", { name: "Löschen", exact: true });
+  expect((await trigger.boundingBox())!.x).toBeGreaterThan((await deleteButton.boundingBox())!.x);
+  await expect(page.locator("mail-attachment-list")).toHaveCSS("border-left-width", "1px");
   await expect(page.locator(".message-attachments")).toHaveCount(0);
 
   await trigger.click();
@@ -708,6 +712,15 @@ test("moves a message to another folder from the detail action menu", async ({ p
   expect((await moved).postDataJSON()).toEqual({ folderId: 2 });
   await expect(menu).toBeHidden();
   await expect(move).toBeFocused();
+});
+
+test("opens message detail when clicking anywhere on a list row", async ({ page }) => {
+  await page.goto("/?folder=Haus");
+  const row = page.getByRole("row", { name: /Garten Plan/ });
+  await row.getByRole("checkbox").check();
+  await expect(page.getByRole("heading", { name: "Garten Plan", exact: true })).toHaveCount(0);
+  await row.getByText("Ada", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Garten Plan", exact: true })).toBeVisible();
 });
 
 test("fills formatted content to the bottom for messages without attachments", async ({ page }) => {
