@@ -33,6 +33,7 @@
 body { margin: 0; min-width: 320px; }
 mailstorage-app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
 button, input, select { font: inherit; }
+input[type="checkbox"] { accent-color: #4c9e80; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .48; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
@@ -399,7 +400,6 @@ mail-message-list { display: block; min-height: 0; overflow: clip; color-scheme:
   height: 15px;
   margin: 0 auto;
   cursor: pointer;
-  accent-color: #4c9e80;
 }
 .message-subject {
   display: block;

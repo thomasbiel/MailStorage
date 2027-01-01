@@ -1184,6 +1184,7 @@ test("styles all settings views for dark mode and stripes account rows", async (
   await page.getByRole("button", { name: "Regeln", exact: true }).click();
   await expect(card).toHaveCSS("background-color", "rgb(24, 43, 36)");
   await expect(page.getByRole("textbox", { name: "Regelname" })).toHaveCSS("background-color", "rgb(16, 32, 25)");
+  await expect(page.getByRole("checkbox", { name: "Aktiv" })).toHaveCSS("accent-color", "rgb(76, 158, 128)");
   await expect(page.locator(".managed-rule-empty")).toHaveCSS("color", "rgb(189, 207, 197)");
 
   await page.getByRole("button", { name: "Konten", exact: true }).click();
