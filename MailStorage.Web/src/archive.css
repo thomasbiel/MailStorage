@@ -834,6 +834,13 @@ mail-attachment-list {
   align-items: center;
   margin-left: auto;
 }
+mail-message-detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
 .message-meta {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

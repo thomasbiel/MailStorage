@@ -841,6 +841,11 @@ test("fills formatted content to the bottom for messages without attachments", a
   const frameBox = (await frame.boundingBox())!;
   const bottomPadding = await content.evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom));
   expect(Math.abs(contentBox.y + contentBox.height - bottomPadding - frameBox.y - frameBox.height)).toBeLessThan(2);
+  const main = page.getByRole("main");
+  const mainBox = (await main.boundingBox())!;
+  const cardBox = (await page.locator(".detail-view-card").boundingBox())!;
+  const mainPaddingBottom = await main.evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom));
+  expect(Math.abs(cardBox.y + cardBox.height - (mainBox.y + mainBox.height - mainPaddingBottom))).toBeLessThan(2);
 });
 
 test("offers reply and forward in the message detail view", async ({ page }) => {
