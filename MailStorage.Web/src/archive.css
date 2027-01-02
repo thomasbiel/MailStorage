@@ -546,7 +546,6 @@ mail-attachment-list {
   align-items: center;
   margin-left: auto;
 }
-.detail-back { margin-bottom: 4px; }
 .message-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 17px; font-size: 14px; }
 .message-meta dt { color: var(--muted); }
 .message-meta dd { margin: 0; overflow-wrap: anywhere; }
@@ -667,34 +666,6 @@ mail-attachment-list {
 .compose-attachment-name { min-width: 0; overflow-wrap: anywhere; }
 .compose-attachment-meta { color: var(--muted); font-size: 12px; }
 .compose-cancel-dialog p { margin: 0 0 12px; color: var(--muted); }
-.message-attachments { margin: 17px 0; border-top: 1px solid var(--line); padding-top: 12px; }
-.attachment-heading, .attachment-status {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.attachment-heading { justify-content: space-between; }
-.attachment-heading h3 { margin: 0; font-size: 15px; }
-.attachment-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
-.attachment-list li { min-width: 0; max-width: min(100%, 14rem); }
-.attachment-sticker {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  padding: 3px 9px 3px 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 6px;
-  background: var(--panel-stripe);
-  color: inherit;
-  font-size: 13px;
-  text-align: left;
-}
-.attachment-sticker:hover, .attachment-sticker[aria-expanded="true"] {
-  background: var(--button-hover);
-  border-color: var(--button-border);
-}
 .attachment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attachment-icon {
   flex: 0 0 16px;

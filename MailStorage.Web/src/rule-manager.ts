@@ -6,6 +6,7 @@ import {
   type RuleCondition, type RuleField
 } from "./archive-api";
 import { handleContextMenuKey, showContextMenu } from "./context-menu";
+import { errorMessage } from "./error-message";
 import { sortByName } from "./name-order";
 import {
   defaultOperator,
@@ -23,7 +24,6 @@ import {
   sourceSuggestions,
   type RuleDraft
 } from "./rule-form";
-
 
 @customElement("mail-rule-manager")
 export class RuleManager extends LitElement {
@@ -531,7 +531,7 @@ export class RuleManager extends LitElement {
     try {
       await action();
     } catch (error) {
-      this.error = error instanceof Error ? error.message : "Die Regel konnte nicht gespeichert werden.";
+      this.error = errorMessage(error, "Die Regel konnte nicht gespeichert werden.");
     } finally {
       this.saving = false;
     }

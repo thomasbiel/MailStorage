@@ -3,6 +3,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { archiveApi, type ArchiveFolder } from "./archive-api";
 import { handleContextMenuKey, showContextMenu } from "./context-menu";
+import { errorMessage } from "./error-message";
 import {
   describeRetentionDays,
   formatRetentionDays,
@@ -308,7 +309,7 @@ export class FolderManager extends LitElement {
       this.closeRetentionDialog();
       this.dispatchEvent(new CustomEvent<FolderChange>("folders-change", { detail: {} }));
     } catch (error) {
-      this.retentionError = error instanceof Error ? error.message : "Die Altersgrenze konnte nicht gespeichert werden.";
+      this.retentionError = errorMessage(error, "Die Altersgrenze konnte nicht gespeichert werden.");
     } finally {
       this.saving = false;
     }
@@ -360,7 +361,7 @@ export class FolderManager extends LitElement {
       this.dispatchEvent(new CustomEvent<FolderChange>("folders-change", { detail: change }));
       return true;
     } catch (error) {
-      this.error = error instanceof Error ? error.message : "Der Ordner konnte nicht gespeichert werden.";
+      this.error = errorMessage(error, "Der Ordner konnte nicht gespeichert werden.");
       return false;
     } finally {
       this.saving = false;

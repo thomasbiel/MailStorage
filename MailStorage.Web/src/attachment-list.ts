@@ -2,8 +2,8 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { ArchiveAttachment } from "./archive-api";
-import { dismissOnOutsideClick, handleContextMenuKey, showContextMenu } from "./context-menu";
 import { attachmentIcon } from "./icons";
+import { PopoverMenuController } from "./popover-menu";
 
 const fileTypes = [
   { type: "pdf", label: "PDF", extensions: ["pdf"] },
@@ -45,15 +45,18 @@ export class AttachmentList extends LitElement {
   @property({ attribute: false }) accessor fileTypeIconsAvailable = false;
   @state() private accessor open = false;
   @query(".attachment-menu") private accessor menu!: HTMLElement;
-  private dismissMenu?: () => void;
+  private readonly menuController = new PopoverMenuController(
+    () => this.menu,
+    () => this.querySelector<HTMLElement>(".attachment-trigger"),
+    open => { this.open = open; }
+  );
 
   protected override createRenderRoot() {
     return this;
   }
 
   override disconnectedCallback() {
-    this.dismissMenu?.();
-    this.dismissMenu = undefined;
+    this.menuController.dispose();
     super.disconnectedCallback();
   }
 
@@ -66,48 +69,19 @@ export class AttachmentList extends LitElement {
         ${attachmentIcon} Anhänge
       </button>
       <div class="attachment-menu" id="attachment-menu" popover="auto" role="menu" aria-label="Anhänge"
-        @toggle=${this.onMenuToggle} @keydown=${this.onMenuKey}>
+        @toggle=${this.menuController.handleToggle} @keydown=${this.menuController.handleKey}>
         ${this.attachments.map(file => html`
           <a role="menuitem" tabindex="-1" class="attachment-menu-item"
             href=${`${messageUrl}/attachments/${file.id}`} target="_blank" rel="noopener noreferrer"
-            title=${file.name} @click=${this.closeMenu}>
+            title=${file.name} @click=${this.menuController.close}>
             ${renderFileIcon(file.name, this.fileTypeIconsAvailable)}
             <span class="attachment-name">${file.name}</span>
           </a>
         `)}
         <hr class="attachment-menu-separator">
         <a role="menuitem" tabindex="-1" class="attachment-menu-all"
-          href=${`${messageUrl}/attachments.zip`} @click=${this.closeMenu}>Alle als ZIP speichern</a>
+          href=${`${messageUrl}/attachments.zip`} @click=${this.menuController.close}>Alle als ZIP speichern</a>
       </div>
     `;
-  }
-
-  private onMenuToggle(event: ToggleEvent) {
-    if (event.newState === "closed") {
-      this.open = false;
-      this.dismissMenu?.();
-      this.dismissMenu = undefined;
-      return;
-    }
-
-    this.open = true;
-    const trigger = this.querySelector<HTMLElement>(".attachment-trigger");
-    if (trigger) {
-      this.dismissMenu?.();
-      this.dismissMenu = dismissOnOutsideClick(this.menu, trigger, this.closeMenu);
-      showContextMenu(this.menu, trigger, new MouseEvent("click"), "end");
-    }
-  }
-
-  private closeMenu = () => {
-    this.dismissMenu?.();
-    this.dismissMenu = undefined;
-    this.menu.hidePopover();
-    this.open = false;
-    this.querySelector<HTMLElement>(".attachment-trigger")?.focus({ preventScroll: true });
-  };
-
-  private onMenuKey(event: KeyboardEvent) {
-    handleContextMenuKey(event, this.closeMenu);
   }
 }

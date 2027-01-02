@@ -22,7 +22,6 @@ import "./attachment-list";
 import "./emoji-picker";
 import type { EmojiPicker } from "./emoji-picker";
 import type { FolderChange } from "./folder-manager";
-import { dismissOnOutsideClick, handleContextMenuKey, showContextMenu } from "./context-menu";
 import {
   backIcon, downloadIcon, folderMoveIcon, forwardIcon, refreshIcon, replyIcon, textIcon, trashIcon, viewIcon
 } from "./icons";
@@ -30,6 +29,8 @@ import { formatMailSize, isLargeMailSize } from "./mail-size";
 import { DEFAULT_PAGE_SIZE, fitMessagePage } from "./mail-paging";
 import { splitMessageLinks } from "./message-links";
 import { formatMailDate, type ComposeRequest, type ReadChange } from "./message-list";
+import { errorMessage } from "./error-message";
+import { PopoverMenuController } from "./popover-menu";
 import { readFileAsBase64, validateComposeFiles } from "./compose-files";
 import "./archive.css";
 
@@ -80,8 +81,12 @@ export class ArchiveApp extends LitElement {
   @query(".compose-cancel-dialog") private accessor composeCancelDialog!: HTMLDialogElement;
   @query("mail-emoji-picker") private accessor emojiPicker!: EmojiPicker;
   @query(".move-menu") private accessor moveMenu!: HTMLElement;
+  private readonly moveMenuController = new PopoverMenuController(
+    () => this.moveMenu,
+    () => this.querySelector<HTMLElement>(".move-menu-trigger"),
+    open => { this.moveMenuOpen = open; }
+  );
   private foldersRequest?: AbortController;
-  private dismissMoveMenu?: () => void;
   private listRequest?: AbortController;
   private detailRequest?: AbortController;
   private composeRequest?: AbortController;
@@ -114,8 +119,7 @@ export class ArchiveApp extends LitElement {
     window.removeEventListener("popstate", this.restoreSelection);
     this.events?.close();
     this.events = undefined;
-    this.dismissMoveMenu?.();
-    this.dismissMoveMenu = undefined;
+    this.moveMenuController.dispose();
     window.clearTimeout(this.searchTimer);
     window.clearTimeout(this.noticeTimer);
     this.foldersRequest?.abort();
@@ -608,7 +612,7 @@ export class ArchiveApp extends LitElement {
 
       this.pendingAttachments = [...this.pendingAttachments, ...additions];
     } catch (error) {
-      this.composeError = error instanceof Error ? error.message : "Die Anhänge konnten nicht hinzugefügt werden.";
+      this.composeError = errorMessage(error, "Die Anhänge konnten nicht hinzugefügt werden.");
     }
   }
 
@@ -675,7 +679,7 @@ export class ArchiveApp extends LitElement {
       void this.refreshFolders();
       void this.loadMessages();
     } catch (error) {
-      const text = error instanceof Error ? error.message : "Die Mail konnte nicht gesendet werden.";
+      const text = errorMessage(error, "Die Mail konnte nicht gesendet werden.");
       if (this.composition === composition) this.composeError = text;
       else this.showNotice(text);
     } finally {
@@ -741,7 +745,7 @@ export class ArchiveApp extends LitElement {
                 ${folderMoveIcon}
               </button>
               <div class="move-menu" id="move-menu" popover="auto" role="menu" aria-label="In Ordner verschieben"
-                @toggle=${this.onMoveMenuToggle} @keydown=${this.onMoveMenuKey}>
+                @toggle=${this.moveMenuController.handleToggle} @keydown=${this.moveMenuController.handleKey}>
                 ${moveTargets.map(folder => html`
                   <button type="button" role="menuitem" tabindex="-1"
                     @click=${() => this.moveFromMenu(folder)}>${folder.name}</button>
@@ -833,7 +837,7 @@ export class ArchiveApp extends LitElement {
     try {
       await archiveApi.saveFolderOrder(event.detail);
     } catch (error) {
-      this.showNotice(error instanceof Error ? error.message : "Die Reihenfolge konnte nicht gespeichert werden.");
+      this.showNotice(errorMessage(error, "Die Reihenfolge konnte nicht gespeichert werden."));
     } finally {
       await this.refreshFolders();
       this.savingFolderOrder = false;
@@ -1108,37 +1112,8 @@ export class ArchiveApp extends LitElement {
     }
   }
 
-  private onMoveMenuToggle(event: ToggleEvent) {
-    if (event.newState === "closed") {
-      this.moveMenuOpen = false;
-      this.dismissMoveMenu?.();
-      this.dismissMoveMenu = undefined;
-      return;
-    }
-
-    this.moveMenuOpen = true;
-    const trigger = this.querySelector<HTMLElement>(".move-menu-trigger");
-    if (trigger) {
-      this.dismissMoveMenu?.();
-      this.dismissMoveMenu = dismissOnOutsideClick(this.moveMenu, trigger, () => this.closeMoveMenu());
-      showContextMenu(this.moveMenu, trigger, new MouseEvent("click"), "end");
-    }
-  }
-
-  private onMoveMenuKey(event: KeyboardEvent) {
-    handleContextMenuKey(event, () => this.closeMoveMenu());
-  }
-
-  private closeMoveMenu() {
-    this.dismissMoveMenu?.();
-    this.dismissMoveMenu = undefined;
-    this.moveMenu.hidePopover();
-    this.moveMenuOpen = false;
-    this.querySelector<HTMLElement>(".move-menu-trigger")?.focus({ preventScroll: true });
-  }
-
   private moveFromMenu(folder: ArchiveFolder) {
-    this.closeMoveMenu();
+    this.moveMenuController.close();
     if (this.activeId !== undefined) {
       void this.moveToFolder(this.activeId, folder);
     }

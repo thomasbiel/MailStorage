@@ -1,11 +1,19 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { archiveApi, type ArchiveAccount, type ArchiveAccountInput, type AccountTestResult } from "./archive-api";
+import { errorMessage } from "./error-message";
 
 const DEFAULT_POP3_RETENTION_MONTHS = 3;
 const MAX_POP3_RETENTION_MONTHS = 1200;
 const DEFAULT_POP3_POLL_INTERVAL_MINUTES = 15;
 const MAX_POP3_POLL_INTERVAL_MINUTES = 2147483647;
+const DEFAULT_POP3_PORT = 995;
+const DEFAULT_SMTP_PORT = 587;
+const DEFAULT_POP3_SOCKET_OPTIONS = "SslOnConnect";
+const DEFAULT_SMTP_SOCKET_OPTIONS = "StartTls";
+const MIN_PORT = 1;
+const MAX_PORT = 65535;
+const MAX_FIELD_LENGTH = 255;
 
 interface AccountDraft {
   id?: number;
@@ -27,14 +35,14 @@ function emptyAccountDraft(): AccountDraft {
     displayName: "",
     accountType: "pop3",
     pop3Host: "",
-    pop3Port: "995",
-    pop3SocketOptions: "SslOnConnect",
+    pop3Port: String(DEFAULT_POP3_PORT),
+    pop3SocketOptions: DEFAULT_POP3_SOCKET_OPTIONS,
     pop3UserName: "",
     pop3PollIntervalMinutes: String(DEFAULT_POP3_POLL_INTERVAL_MINUTES),
     pop3RetentionMonths: String(DEFAULT_POP3_RETENTION_MONTHS),
     smtpHost: "",
-    smtpPort: "587",
-    smtpSocketOptions: "StartTls"
+    smtpPort: String(DEFAULT_SMTP_PORT),
+    smtpSocketOptions: DEFAULT_SMTP_SOCKET_OPTIONS
   };
 }
 
@@ -44,14 +52,14 @@ function accountToDraft(account: ArchiveAccount): AccountDraft {
     displayName: account.displayName,
     accountType: account.accountType === "archive" ? "archive" : "pop3",
     pop3Host: account.pop3Host ?? "",
-    pop3Port: account.pop3Port === null ? "995" : String(account.pop3Port),
-    pop3SocketOptions: account.pop3SocketOptions ?? "SslOnConnect",
+    pop3Port: String(account.pop3Port ?? DEFAULT_POP3_PORT),
+    pop3SocketOptions: account.pop3SocketOptions ?? DEFAULT_POP3_SOCKET_OPTIONS,
     pop3UserName: account.pop3UserName ?? "",
     pop3PollIntervalMinutes: String(account.pop3PollIntervalMinutes ?? DEFAULT_POP3_POLL_INTERVAL_MINUTES),
     pop3RetentionMonths: account.pop3RetentionMonths == null ? "" : String(account.pop3RetentionMonths),
     smtpHost: account.smtpHost ?? "",
-    smtpPort: account.smtpPort === null ? "587" : String(account.smtpPort),
-    smtpSocketOptions: account.smtpSocketOptions ?? "StartTls"
+    smtpPort: String(account.smtpPort ?? DEFAULT_SMTP_PORT),
+    smtpSocketOptions: account.smtpSocketOptions ?? DEFAULT_SMTP_SOCKET_OPTIONS
   };
 }
 
@@ -59,8 +67,8 @@ function parsePort(value: string): number | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   const port = Number(trimmed);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error("Bitte gültige Ports zwischen 1 und 65535 angeben.");
+  if (!Number.isInteger(port) || port < MIN_PORT || port > MAX_PORT) {
+    throw new Error(`Bitte gültige Ports zwischen ${MIN_PORT} und ${MAX_PORT} angeben.`);
   }
   return port;
 }
@@ -123,7 +131,7 @@ export class AccountManager extends LitElement {
         <div class="rule-form-grid">
           <label for="account-name">
             Anzeigename
-            <input id="account-name" required maxlength="255" ?disabled=${this.saving}
+            <input id="account-name" required maxlength=${MAX_FIELD_LENGTH} ?disabled=${this.saving}
               .value=${draft.displayName} @input=${(event: Event) => this.updateField("displayName", event)}>
           </label>
         </div>
@@ -133,12 +141,12 @@ export class AccountManager extends LitElement {
             <div class="rule-form-grid">
               <label for="account-pop3-host">
                 POP3-Server
-                <input id="account-pop3-host" required maxlength="255" ?disabled=${this.saving}
+                <input id="account-pop3-host" required maxlength=${MAX_FIELD_LENGTH} ?disabled=${this.saving}
                   .value=${draft.pop3Host} @input=${(event: Event) => this.updateField("pop3Host", event)}>
               </label>
               <label for="account-pop3-port">
                 POP3-Port
-                <input id="account-pop3-port" type="number" min="1" max="65535" ?disabled=${this.saving}
+                <input id="account-pop3-port" type="number" min=${MIN_PORT} max=${MAX_PORT} ?disabled=${this.saving}
                   .value=${draft.pop3Port} @input=${(event: Event) => this.updateField("pop3Port", event)}>
               </label>
               <label for="account-pop3-socket">
@@ -152,7 +160,7 @@ export class AccountManager extends LitElement {
               </label>
               <label for="account-pop3-user">
                 POP3-Benutzername
-                <input id="account-pop3-user" required maxlength="255" ?disabled=${this.saving}
+                <input id="account-pop3-user" required maxlength=${MAX_FIELD_LENGTH} ?disabled=${this.saving}
                   .value=${draft.pop3UserName} @input=${(event: Event) => this.updateField("pop3UserName", event)}>
               </label>
               <label for="account-pop3-poll-interval">
@@ -178,12 +186,12 @@ export class AccountManager extends LitElement {
             <div class="rule-form-grid">
               <label for="account-smtp-host">
                 SMTP-Server
-                <input id="account-smtp-host" maxlength="255" placeholder="optional" ?disabled=${this.saving}
+                <input id="account-smtp-host" maxlength=${MAX_FIELD_LENGTH} placeholder="optional" ?disabled=${this.saving}
                   .value=${draft.smtpHost} @input=${(event: Event) => this.updateField("smtpHost", event)}>
               </label>
               <label for="account-smtp-port">
                 SMTP-Port
-                <input id="account-smtp-port" type="number" min="1" max="65535" ?disabled=${this.saving}
+                <input id="account-smtp-port" type="number" min=${MIN_PORT} max=${MAX_PORT} ?disabled=${this.saving}
                   .value=${draft.smtpPort} @input=${(event: Event) => this.updateField("smtpPort", event)}>
               </label>
               <label for="account-smtp-socket">
@@ -306,7 +314,7 @@ export class AccountManager extends LitElement {
       this.testResults = next;
       if (result.pop3.status === "ok") this.dispatchEvent(new CustomEvent("account-tested"));
     } catch (error) {
-      this.error = error instanceof Error ? error.message : "Das Konto konnte nicht getestet werden.";
+      this.error = errorMessage(error, "Das Konto konnte nicht getestet werden.");
     } finally {
       const next = new Set(this.testing);
       next.delete(id);
@@ -365,7 +373,7 @@ export class AccountManager extends LitElement {
       this.draft = emptyAccountDraft();
       this.dispatchEvent(new CustomEvent("accounts-change"));
     } catch (error) {
-      this.error = error instanceof Error ? error.message : "Das Konto konnte nicht gespeichert werden.";
+      this.error = errorMessage(error, "Das Konto konnte nicht gespeichert werden.");
     } finally {
       this.saving = false;
     }
@@ -384,7 +392,7 @@ export class AccountManager extends LitElement {
       this.confirmingDelete = undefined;
       this.dispatchEvent(new CustomEvent("accounts-change"));
     } catch (error) {
-      this.error = error instanceof Error ? error.message : "Das Konto konnte nicht gelöscht werden.";
+      this.error = errorMessage(error, "Das Konto konnte nicht gelöscht werden.");
     } finally {
       this.saving = false;
     }

@@ -144,20 +144,37 @@ export interface MailRuleInput {
   conditions: RuleCondition[];
 }
 
-async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal });
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+async function requestJson(
+  url: string,
+  method: string,
+  body?: unknown,
+  signal?: AbortSignal
+): Promise<Response> {
+  const init: RequestInit = { method, signal };
+  if (body !== undefined) {
+    init.headers = { "Content-Type": "application/json" };
+    init.body = JSON.stringify(body);
   }
+  return fetch(url, init);
+}
+
+function requireOk(response: Response, message = `HTTP ${response.status}`) {
+  if (!response.ok) {
+    throw new Error(message);
+  }
+}
+
+async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await requestJson(url, "GET", undefined, signal);
+  requireOk(response);
   return response.json() as Promise<T>;
 }
 
 async function changeFolder(method: string, id?: number, name?: string) {
-  const response = await fetch(id === undefined ? "/api/folders" : `/api/folders/${id}`, {
+  const response = await requestJson(
+    id === undefined ? "/api/folders" : `/api/folders/${id}`,
     method,
-    headers: name === undefined ? undefined : { "Content-Type": "application/json" },
-    body: name === undefined ? undefined : JSON.stringify({ name })
-  });
+    name === undefined ? undefined : { name });
 
   if (response.status === 409) {
     throw new Error("Einen Ordner mit diesem Namen gibt es bereits.");
@@ -165,9 +182,7 @@ async function changeFolder(method: string, id?: number, name?: string) {
   if (response.status === 400) {
     throw new Error("Dieser Ordnername ist leer, ungültig oder reserviert.");
   }
-  if (!response.ok) {
-    throw new Error("Der Ordner konnte nicht gespeichert werden.");
-  }
+  requireOk(response, "Der Ordner konnte nicht gespeichert werden.");
 }
 
 export const archiveApi = {
@@ -184,40 +199,22 @@ export const archiveApi = {
     return changeFolder("DELETE", id);
   },
   async saveFolderOrder(ids: readonly number[]) {
-    const response = await fetch("/api/folders/order", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids })
-    });
+    const response = await requestJson("/api/folders/order", "PUT", { ids });
     if (response.status === 409) {
       throw new Error("Die Ordner haben sich inzwischen geändert. Bitte versuche es erneut.");
     }
-    if (!response.ok) {
-      throw new Error("Die Reihenfolge konnte nicht gespeichert werden.");
-    }
+    requireOk(response, "Die Reihenfolge konnte nicht gespeichert werden.");
   },
   async dissolveFolder(id: number, targetId: number) {
-    const response = await fetch(`/api/folders/${id}/dissolve`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetId })
-    });
-    if (!response.ok) {
-      throw new Error("Der Ordner konnte nicht aufgelöst werden.");
-    }
+    const response = await requestJson(`/api/folders/${id}/dissolve`, "POST", { targetId });
+    requireOk(response, "Der Ordner konnte nicht aufgelöst werden.");
   },
   async saveFolderRetention(id: number, retentionDays: number | null) {
-    const response = await fetch(`/api/folders/${id}/retention`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ retentionDays })
-    });
+    const response = await requestJson(`/api/folders/${id}/retention`, "PUT", { retentionDays });
     if (response.status === 400) {
       throw new Error("Die Altersgrenze muss eine positive Anzahl Tage sein.");
     }
-    if (!response.ok) {
-      throw new Error("Die Altersgrenze konnte nicht gespeichert werden.");
-    }
+    requireOk(response, "Die Altersgrenze konnte nicht gespeichert werden.");
   },
   messages(state: ArchiveState, limit: number, signal: AbortSignal) {
     const parameters = writeArchiveState(state);
@@ -231,20 +228,12 @@ export const archiveApi = {
     return getJson<MessageRuleSource>(`/api/messages/${id}/rule-source`, signal);
   },
   async setRead(id: number, isRead: boolean) {
-    const response = await fetch(`/api/messages/${id}/read`, { method: isRead ? "PUT" : "DELETE" });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
+    const response = await requestJson(`/api/messages/${id}/read`, isRead ? "PUT" : "DELETE");
+    requireOk(response);
   },
   async setMessagesRead(messageIds: readonly number[], isRead: boolean) {
-    const response = await fetch("/api/messages/read", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messageIds, isRead })
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
+    const response = await requestJson("/api/messages/read", "PUT", { messageIds, isRead });
+    requireOk(response);
   },
   composeDraft(id: number, mode: ComposeMode, signal: AbortSignal) {
     return getJson<ComposeDraft>(`/api/messages/${id}/compose/${mode}`, signal);
@@ -259,30 +248,16 @@ export const archiveApi = {
     await sendCompose("/api/compose/new", input);
   },
   async moveToTrash(id: number) {
-    const response = await fetch(`/api/messages/${id}/trash`, { method: "PUT" });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
+    const response = await requestJson(`/api/messages/${id}/trash`, "PUT");
+    requireOk(response);
   },
   async moveToFolder(id: number, folderId: number) {
-    const response = await fetch(`/api/messages/${id}/folder`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ folderId })
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
+    const response = await requestJson(`/api/messages/${id}/folder`, "PUT", { folderId });
+    requireOk(response);
   },
   async moveMessages(messageIds: readonly number[], folderId: number) {
-    const response = await fetch("/api/messages/folder", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messageIds, folderId })
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
+    const response = await requestJson("/api/messages/folder", "PUT", { messageIds, folderId });
+    requireOk(response);
   },
   accounts(signal?: AbortSignal) {
     return getJson<ArchiveAccount[]>("/api/accounts", signal);
@@ -294,16 +269,12 @@ export const archiveApi = {
     return saveAccount("PUT", id, input);
   },
   async deleteAccount(id: number) {
-    const response = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
-    if (!response.ok) {
-      throw new Error("Das Konto konnte nicht gelöscht werden.");
-    }
+    const response = await requestJson(`/api/accounts/${id}`, "DELETE");
+    requireOk(response, "Das Konto konnte nicht gelöscht werden.");
   },
   async testAccount(id: number): Promise<AccountTestResult> {
-    const response = await fetch(`/api/accounts/${id}/test`, { method: "POST" });
-    if (!response.ok) {
-      throw new Error("Das Konto konnte nicht getestet werden.");
-    }
+    const response = await requestJson(`/api/accounts/${id}/test`, "POST");
+    requireOk(response, "Das Konto konnte nicht getestet werden.");
     return response.json() as Promise<AccountTestResult>;
   },
   rules(signal?: AbortSignal) {
@@ -316,46 +287,31 @@ export const archiveApi = {
     return saveRule("PUT", id, input);
   },
   async executeRule(id: number): Promise<number> {
-    const response = await fetch(`/api/rules/${id}/execute`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" }
-    });
-    if (!response.ok) throw new Error("Die Regel konnte nicht ausgeführt werden.");
+    const response = await requestJson(`/api/rules/${id}/execute`, "POST", {});
+    requireOk(response, "Die Regel konnte nicht ausgeführt werden.");
 
     const result = await response.json() as { appliedCount: number };
     return result.appliedCount;
   },
   async deleteRule(id: number) {
-    const response = await fetch(`/api/rules/${id}`, { method: "DELETE" });
-    if (!response.ok) {
-      throw new Error("Die Regel konnte nicht gelöscht werden.");
-    }
+    const response = await requestJson(`/api/rules/${id}`, "DELETE");
+    requireOk(response, "Die Regel konnte nicht gelöscht werden.");
   }
 };
 
 async function saveAccount(method: string, id: number | undefined, input: ArchiveAccountInput) {
-  const response = await fetch(id === undefined ? "/api/accounts" : `/api/accounts/${id}`, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input)
-  });
+  const response = await requestJson(id === undefined ? "/api/accounts" : `/api/accounts/${id}`, method, input);
   if (response.status === 409) {
     throw new Error("Ein Konto mit diesen POP3-Zugangsdaten gibt es bereits.");
   }
   if (response.status === 400) {
     throw new Error("Die Kontodaten sind ungültig. Prüfe Server, Ports und Zugangsdaten.");
   }
-  if (!response.ok) {
-    throw new Error("Das Konto konnte nicht gespeichert werden.");
-  }
+  requireOk(response, "Das Konto konnte nicht gespeichert werden.");
 }
 
 async function sendCompose(url: string, input: ComposeInput) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input)
-  });
+  const response = await requestJson(url, "POST", input);
   if (!response.ok) {
     const problem = await response.json().catch(() => undefined) as { detail?: string } | undefined;
     throw new Error(problem?.detail ?? "Die Mail konnte nicht gesendet werden.");
@@ -363,18 +319,12 @@ async function sendCompose(url: string, input: ComposeInput) {
 }
 
 async function saveRule(method: string, id: number | undefined, input: MailRuleInput) {
-  const response = await fetch(id === undefined ? "/api/rules" : `/api/rules/${id}`, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input)
-  });
+  const response = await requestJson(id === undefined ? "/api/rules" : `/api/rules/${id}`, method, input);
   if (response.status === 404) {
     throw new Error("Die Regel wurde nicht gefunden.");
   }
   if (response.status === 400) {
     throw new Error("Die Regel ist ungültig. Prüfe die Bedingungen und Aktionen.");
   }
-  if (!response.ok) {
-    throw new Error("Die Regel konnte nicht gespeichert werden.");
-  }
+  requireOk(response, "Die Regel konnte nicht gespeichert werden.");
 }
