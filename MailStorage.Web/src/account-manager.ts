@@ -98,29 +98,30 @@ export class AccountManager extends LitElement {
 
   protected override render() {
     return html`
-      ${this.renderForm()}
-      ${this.error ? html`<p class="rule-manager-error" role="alert">${this.error}</p>` : nothing}
-      ${this.accounts.length === 0
-        ? html`<p class="managed-rule-empty">Noch keine Konten angelegt.</p>`
-        : html`
-          <div class="managed-account-table-wrapper">
-            <table class="managed-account-table" aria-label="Konten verwalten">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Typ</th>
-                  <th scope="col">Posteingang</th>
-                  <th scope="col">Postausgang</th>
-                  <th scope="col">Letzter Abruf</th>
-                  <th scope="col">Aktionen</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${this.accounts.map((account, index) => this.renderAccount(account, index))}
-              </tbody>
-            </table>
-          </div>
-        `}
+      ${this.renderForm()} ${this.error ? html`<p class="rule-manager-error" role="alert">${this.error}</p>` : nothing}
+      ${
+        this.accounts.length === 0
+          ? html`<p class="managed-rule-empty">Noch keine Konten angelegt.</p>`
+          : html`
+              <div class="managed-account-table-wrapper">
+                <table class="managed-account-table" aria-label="Konten verwalten">
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Typ</th>
+                      <th scope="col">Posteingang</th>
+                      <th scope="col">Postausgang</th>
+                      <th scope="col">Letzter Abruf</th>
+                      <th scope="col">Aktionen</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${this.accounts.map((account, index) => this.renderAccount(account, index))}
+                  </tbody>
+                </table>
+              </div>
+            `
+      }
     `;
   }
 
@@ -131,172 +132,303 @@ export class AccountManager extends LitElement {
         <div class="rule-form-grid">
           <label for="account-name">
             Anzeigename
-            <input id="account-name" required maxlength=${MAX_FIELD_LENGTH} ?disabled=${this.saving}
-              .value=${draft.displayName} @input=${(event: Event) => this.updateField("displayName", event)}>
+            <input
+              id="account-name"
+              required
+              maxlength=${MAX_FIELD_LENGTH}
+              ?disabled=${this.saving}
+              .value=${draft.displayName}
+              @input=${(event: Event) => this.updateField("displayName", event)}
+            />
           </label>
         </div>
-        ${draft.accountType === "pop3" ? html`
-          <fieldset class="account-section">
-            <legend>Posteingang (POP3)</legend>
-            <div class="rule-form-grid">
-              <label for="account-pop3-host">
-                POP3-Server
-                <input id="account-pop3-host" required maxlength=${MAX_FIELD_LENGTH} ?disabled=${this.saving}
-                  .value=${draft.pop3Host} @input=${(event: Event) => this.updateField("pop3Host", event)}>
-              </label>
-              <label for="account-pop3-port">
-                POP3-Port
-                <input id="account-pop3-port" type="number" min=${MIN_PORT} max=${MAX_PORT} ?disabled=${this.saving}
-                  .value=${draft.pop3Port} @input=${(event: Event) => this.updateField("pop3Port", event)}>
-              </label>
-              <label for="account-pop3-socket">
-                POP3-Verschlüsselung
-                <select id="account-pop3-socket" ?disabled=${this.saving} .value=${draft.pop3SocketOptions}
-                  @change=${(event: Event) => this.updateField("pop3SocketOptions", event)}>
-                  <option value="SslOnConnect">SSL/TLS</option>
-                  <option value="StartTls">STARTTLS</option>
-                  <option value="None">Keine</option>
-                </select>
-              </label>
-              <label for="account-pop3-user">
-                POP3-Benutzername
-                <input id="account-pop3-user" required maxlength=${MAX_FIELD_LENGTH} ?disabled=${this.saving}
-                  .value=${draft.pop3UserName} @input=${(event: Event) => this.updateField("pop3UserName", event)}>
-              </label>
-              <label for="account-pop3-poll-interval">
-                Abrufintervall (Minuten)
-                <input id="account-pop3-poll-interval" type="number" min="1" max=${MAX_POP3_POLL_INTERVAL_MINUTES}
-                  required ?disabled=${this.saving} .value=${draft.pop3PollIntervalMinutes}
-                  @input=${(event: Event) => this.updateField("pop3PollIntervalMinutes", event)}>
-              </label>
-              <label for="account-pop3-retention">
-                Aufbewahrung auf dem Server (Monate)
-                <input id="account-pop3-retention" type="number" min="1" max=${MAX_POP3_RETENTION_MONTHS}
-                  placeholder="Unbegrenzt" ?disabled=${this.saving} .value=${draft.pop3RetentionMonths}
-                  aria-describedby="account-pop3-retention-hint"
-                  @input=${(event: Event) => this.updateField("pop3RetentionMonths", event)}>
-              </label>
-            </div>
-            <p id="account-pop3-retention-hint" class="account-hint">
-              Ältere Mails werden lokal archiviert und vom Server gelöscht. Leer lassen für unbegrenzte Aufbewahrung.
-            </p>
-          </fieldset>
-          <fieldset class="account-section">
-            <legend>Postausgang (SMTP, optional)</legend>
-            <div class="rule-form-grid">
-              <label for="account-smtp-host">
-                SMTP-Server
-                <input id="account-smtp-host" maxlength=${MAX_FIELD_LENGTH} placeholder="optional" ?disabled=${this.saving}
-                  .value=${draft.smtpHost} @input=${(event: Event) => this.updateField("smtpHost", event)}>
-              </label>
-              <label for="account-smtp-port">
-                SMTP-Port
-                <input id="account-smtp-port" type="number" min=${MIN_PORT} max=${MAX_PORT} ?disabled=${this.saving}
-                  .value=${draft.smtpPort} @input=${(event: Event) => this.updateField("smtpPort", event)}>
-              </label>
-              <label for="account-smtp-socket">
-                SMTP-Verschlüsselung
-                <select id="account-smtp-socket" ?disabled=${this.saving} .value=${draft.smtpSocketOptions}
-                  @change=${(event: Event) => this.updateField("smtpSocketOptions", event)}>
-                  <option value="StartTls">STARTTLS</option>
-                  <option value="SslOnConnect">SSL/TLS</option>
-                  <option value="None">Keine</option>
-                </select>
-              </label>
-            </div>
-          </fieldset>
-          <p class="account-hint">Passwörter bleiben im Betriebssystem-Tresor und werden nicht in der Datenbank gespeichert.</p>
-        ` : nothing}
+        ${
+          draft.accountType === "pop3"
+            ? html`
+                <fieldset class="account-section">
+                  <legend>Posteingang (POP3)</legend>
+                  <div class="rule-form-grid">
+                    <label for="account-pop3-host">
+                      POP3-Server
+                      <input
+                        id="account-pop3-host"
+                        required
+                        maxlength=${MAX_FIELD_LENGTH}
+                        ?disabled=${this.saving}
+                        .value=${draft.pop3Host}
+                        @input=${(event: Event) => this.updateField("pop3Host", event)}
+                      />
+                    </label>
+                    <label for="account-pop3-port">
+                      POP3-Port
+                      <input
+                        id="account-pop3-port"
+                        type="number"
+                        min=${MIN_PORT}
+                        max=${MAX_PORT}
+                        ?disabled=${this.saving}
+                        .value=${draft.pop3Port}
+                        @input=${(event: Event) => this.updateField("pop3Port", event)}
+                      />
+                    </label>
+                    <label for="account-pop3-socket">
+                      POP3-Verschlüsselung
+                      <select
+                        id="account-pop3-socket"
+                        ?disabled=${this.saving}
+                        .value=${draft.pop3SocketOptions}
+                        @change=${(event: Event) => this.updateField("pop3SocketOptions", event)}
+                      >
+                        <option value="SslOnConnect">SSL/TLS</option>
+                        <option value="StartTls">STARTTLS</option>
+                        <option value="None">Keine</option>
+                      </select>
+                    </label>
+                    <label for="account-pop3-user">
+                      POP3-Benutzername
+                      <input
+                        id="account-pop3-user"
+                        required
+                        maxlength=${MAX_FIELD_LENGTH}
+                        ?disabled=${this.saving}
+                        .value=${draft.pop3UserName}
+                        @input=${(event: Event) => this.updateField("pop3UserName", event)}
+                      />
+                    </label>
+                    <label for="account-pop3-poll-interval">
+                      Abrufintervall (Minuten)
+                      <input
+                        id="account-pop3-poll-interval"
+                        type="number"
+                        min="1"
+                        max=${MAX_POP3_POLL_INTERVAL_MINUTES}
+                        required
+                        ?disabled=${this.saving}
+                        .value=${draft.pop3PollIntervalMinutes}
+                        @input=${(event: Event) => this.updateField("pop3PollIntervalMinutes", event)}
+                      />
+                    </label>
+                    <label for="account-pop3-retention">
+                      Aufbewahrung auf dem Server (Monate)
+                      <input
+                        id="account-pop3-retention"
+                        type="number"
+                        min="1"
+                        max=${MAX_POP3_RETENTION_MONTHS}
+                        placeholder="Unbegrenzt"
+                        ?disabled=${this.saving}
+                        .value=${draft.pop3RetentionMonths}
+                        aria-describedby="account-pop3-retention-hint"
+                        @input=${(event: Event) => this.updateField("pop3RetentionMonths", event)}
+                      />
+                    </label>
+                  </div>
+                  <p id="account-pop3-retention-hint" class="account-hint">
+                    Ältere Mails werden lokal archiviert und vom Server gelöscht. Leer lassen für unbegrenzte
+                    Aufbewahrung.
+                  </p>
+                </fieldset>
+                <fieldset class="account-section">
+                  <legend>Postausgang (SMTP, optional)</legend>
+                  <div class="rule-form-grid">
+                    <label for="account-smtp-host">
+                      SMTP-Server
+                      <input
+                        id="account-smtp-host"
+                        maxlength=${MAX_FIELD_LENGTH}
+                        placeholder="optional"
+                        ?disabled=${this.saving}
+                        .value=${draft.smtpHost}
+                        @input=${(event: Event) => this.updateField("smtpHost", event)}
+                      />
+                    </label>
+                    <label for="account-smtp-port">
+                      SMTP-Port
+                      <input
+                        id="account-smtp-port"
+                        type="number"
+                        min=${MIN_PORT}
+                        max=${MAX_PORT}
+                        ?disabled=${this.saving}
+                        .value=${draft.smtpPort}
+                        @input=${(event: Event) => this.updateField("smtpPort", event)}
+                      />
+                    </label>
+                    <label for="account-smtp-socket">
+                      SMTP-Verschlüsselung
+                      <select
+                        id="account-smtp-socket"
+                        ?disabled=${this.saving}
+                        .value=${draft.smtpSocketOptions}
+                        @change=${(event: Event) => this.updateField("smtpSocketOptions", event)}
+                      >
+                        <option value="StartTls">STARTTLS</option>
+                        <option value="SslOnConnect">SSL/TLS</option>
+                        <option value="None">Keine</option>
+                      </select>
+                    </label>
+                  </div>
+                </fieldset>
+                <p class="account-hint">
+                  Passwörter bleiben im Betriebssystem-Tresor und werden nicht in der Datenbank gespeichert.
+                </p>
+              `
+            : nothing
+        }
         <div class="rule-form-actions">
           <button type="submit" class="secondary-button" ?disabled=${this.saving}>
             ${draft.id === undefined ? "Konto speichern" : "Konto aktualisieren"}
           </button>
-          ${draft.id === undefined ? nothing : html`
-            <button type="button" class="secondary-button" ?disabled=${this.saving}
-              @click=${this.resetDraft}>Abbrechen</button>
-          `}
+          ${
+            draft.id === undefined
+              ? nothing
+              : html`
+                  <button type="button" class="secondary-button" ?disabled=${this.saving} @click=${this.resetDraft}>
+                    Abbrechen
+                  </button>
+                `
+          }
         </div>
       </form>
     `;
   }
 
   private renderAccount(account: ArchiveAccount, index: number) {
-    const fetchStatus = account.lastFetchAt || account.lastFetchStatus
-      ? formatLastFetch(account.lastFetchAt, account.lastFetchStatus)
-      : "-";
+    const fetchStatus =
+      account.lastFetchAt || account.lastFetchStatus
+        ? formatLastFetch(account.lastFetchAt, account.lastFetchStatus)
+        : "-";
     return html`
-      <tr class="managed-account" ?data-striped=${index % 2 === 1}
-        ?data-active=${this.confirmingDelete === account.id}>
+      <tr class="managed-account" ?data-striped=${index % 2 === 1} ?data-active=${this.confirmingDelete === account.id}>
         <th scope="row"><span class="managed-account-name">${account.displayName}</span></th>
         <td>${account.accountType === "pop3" ? "POP3" : "Archiv"}</td>
         <td>
-          ${account.accountType === "pop3"
-            ? html`${account.pop3Host ? `${account.pop3Host}:${account.pop3Port}` : "nicht konfiguriert"}
-              ${this.renderTestIcon(account.id, "pop3")}`
-            : "-"}
+          ${
+            account.accountType === "pop3"
+              ? html`${account.pop3Host ? `${account.pop3Host}:${account.pop3Port}` : "nicht konfiguriert"}
+                ${this.renderTestIcon(account.id, "pop3")}`
+              : "-"
+          }
         </td>
         <td>
-          ${account.accountType === "pop3"
-            ? html`${account.smtpHost ? `${account.smtpHost}:${account.smtpPort}` : "nicht konfiguriert"}
-              ${this.renderTestIcon(account.id, "smtp")}`
-            : "-"}
+          ${
+            account.accountType === "pop3"
+              ? html`${account.smtpHost ? `${account.smtpHost}:${account.smtpPort}` : "nicht konfiguriert"}
+                ${this.renderTestIcon(account.id, "smtp")}`
+              : "-"
+          }
         </td>
         <td class="managed-account-fetch">${fetchStatus}</td>
         <td class="managed-account-actions">
           <div class="rule-form-actions">
-            ${account.accountType === "pop3" ? html`
-              <button type="button" class="secondary-button" ?disabled=${this.saving || this.testing.has(account.id)}
-                aria-label=${`Konto "${account.displayName}" testen`}
-                @click=${() => this.testAccount(account.id)}>
-                ${this.testing.has(account.id) ? "Test läuft…" : "Testen"}
-              </button>
-            ` : nothing}
-            <button type="button" class="secondary-button" ?disabled=${this.saving}
+            ${
+              account.accountType === "pop3"
+                ? html`
+                    <button
+                      type="button"
+                      class="secondary-button"
+                      ?disabled=${this.saving || this.testing.has(account.id)}
+                      aria-label=${`Konto "${account.displayName}" testen`}
+                      @click=${() => this.testAccount(account.id)}
+                    >
+                      ${this.testing.has(account.id) ? "Test läuft…" : "Testen"}
+                    </button>
+                  `
+                : nothing
+            }
+            <button
+              type="button"
+              class="secondary-button"
+              ?disabled=${this.saving}
               aria-label=${`Konto "${account.displayName}" bearbeiten`}
-              @click=${() => this.editAccount(account)}>Bearbeiten</button>
-            <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
+              @click=${() => this.editAccount(account)}
+            >
+              Bearbeiten
+            </button>
+            <button
+              type="button"
+              class="secondary-button delete-button"
+              ?disabled=${this.saving}
               aria-label=${`Konto "${account.displayName}" löschen`}
-              @click=${() => { this.confirmingDelete = account.id; }}>Löschen</button>
+              @click=${() => {
+                this.confirmingDelete = account.id;
+              }}
+            >
+              Löschen
+            </button>
           </div>
         </td>
       </tr>
-      ${this.confirmingDelete === account.id ? html`
-        <tr class="managed-account-detail">
-          <td colspan="6">
-            <div class="folder-removal">
-              <span>Konto „${account.displayName}“ und alle archivierten Mails dieses Kontos löschen?</span>
-              <div class="rule-form-actions">
-                <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
-                  @click=${() => this.deleteAccount(account.id)}>Endgültig löschen</button>
-                <button type="button" class="secondary-button" ?disabled=${this.saving}
-                  @click=${() => { this.confirmingDelete = undefined; }}>Abbrechen</button>
-              </div>
-            </div>
-          </td>
-        </tr>
-      ` : nothing}
+      ${
+        this.confirmingDelete === account.id
+          ? html`
+              <tr class="managed-account-detail">
+                <td colspan="6">
+                  <div class="folder-removal">
+                    <span>Konto „${account.displayName}“ und alle archivierten Mails dieses Kontos löschen?</span>
+                    <div class="rule-form-actions">
+                      <button
+                        type="button"
+                        class="secondary-button delete-button"
+                        ?disabled=${this.saving}
+                        @click=${() => this.deleteAccount(account.id)}
+                      >
+                        Endgültig löschen
+                      </button>
+                      <button
+                        type="button"
+                        class="secondary-button"
+                        ?disabled=${this.saving}
+                        @click=${() => {
+                          this.confirmingDelete = undefined;
+                        }}
+                      >
+                        Abbrechen
+                      </button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            `
+          : nothing
+      }
     `;
   }
 
   private renderTestIcon(accountId: number, service: "pop3" | "smtp") {
     if (this.testing.has(accountId)) {
       return html`
-        <span class="account-test-icon testing" data-status="testing" role="status"
-          title=${`${service.toUpperCase()}: Test läuft…`} aria-label=${`${service.toUpperCase()}: Test läuft`}>…</span>
+        <span
+          class="account-test-icon testing"
+          data-status="testing"
+          role="status"
+          title=${`${service.toUpperCase()}: Test läuft…`}
+          aria-label=${`${service.toUpperCase()}: Test läuft`}
+          >…</span
+        >
       `;
     }
 
     const result = this.testResults.get(accountId);
     if (!result) return nothing;
     const check = service === "pop3" ? result.pop3 : result.smtp;
-    const status = check.status === "ok"
-      ? "erfolgreich"
-      : check.status === "failed" ? (check.message ?? "fehlgeschlagen") : "nicht konfiguriert";
+    const status =
+      check.status === "ok"
+        ? "erfolgreich"
+        : check.status === "failed"
+          ? (check.message ?? "fehlgeschlagen")
+          : "nicht konfiguriert";
     const label = `${service.toUpperCase()}: ${status}`;
     const symbol = check.status === "ok" ? "✓" : check.status === "failed" ? "✕" : "–";
     return html`
-      <span class="account-test-icon ${check.status}" data-status=${check.status} role="img"
-        title=${label} aria-label=${label}>${symbol}</span>
+      <span
+        class="account-test-icon ${check.status}"
+        data-status=${check.status}
+        role="img"
+        title=${label}
+        aria-label=${label}
+        >${symbol}</span
+      >
     `;
   }
 

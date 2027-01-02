@@ -7,5 +7,6 @@ TestResults/
 *.user
 node_modules/
 /MailStorage/wwwroot/
+/MailStorage.Web/coverage/
 /MailStorage.Web/playwright-report/
 /MailStorage.Web/test-results/

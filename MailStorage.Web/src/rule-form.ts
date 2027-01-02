@@ -47,10 +47,10 @@ export function newRuleCondition(field: RuleField = "sender"): RuleCondition {
 
 export function sourceSuggestions(source: MessageRuleSource): RuleCondition[] {
   return [
-    ...source.senderAddresses.map(value => ({ ...newRuleCondition("sender"), value })),
-    ...source.recipientAddresses.map(value => ({ ...newRuleCondition("recipient"), value })),
+    ...source.senderAddresses.map((value) => ({ ...newRuleCondition("sender"), value })),
+    ...source.recipientAddresses.map((value) => ({ ...newRuleCondition("recipient"), value })),
     { ...newRuleCondition("subject"), value: source.subject.trim().slice(0, MAX_RULE_CONDITION_LENGTH) }
-  ].filter(condition => condition.value);
+  ].filter((condition) => condition.value);
 }
 
 export function emptyRuleDraft(): RuleDraft {
@@ -72,7 +72,7 @@ export function ruleToDraft(rule: MailRule): RuleDraft {
     markAsRead: rule.markAsRead,
     accountId: rule.accountId,
     isEnabled: rule.isEnabled,
-    conditions: rule.conditions.map(condition => ({ ...condition }))
+    conditions: rule.conditions.map((condition) => ({ ...condition }))
   };
 }
 
@@ -84,7 +84,7 @@ export function draftToInput(draft: RuleDraft): MailRuleInput | null {
     markAsRead: draft.markAsRead,
     accountId: draft.accountId,
     isEnabled: draft.isEnabled,
-    conditions: draft.conditions.map(condition => ({ ...condition }))
+    conditions: draft.conditions.map((condition) => ({ ...condition }))
   };
 }
 
@@ -95,7 +95,7 @@ export function ruleToInput(rule: MailRule): MailRuleInput {
     markAsRead: rule.markAsRead,
     accountId: rule.accountId,
     isEnabled: rule.isEnabled,
-    conditions: rule.conditions.map(condition => ({ ...condition }))
+    conditions: rule.conditions.map((condition) => ({ ...condition }))
   };
 }
 

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { ArchiveAccount, ArchiveAccountInput, ArchiveMessage, MailRule, MailRuleInput } from "../src/archive-api";
 
@@ -6,8 +7,16 @@ function folder(page: Page, name: string) {
 }
 
 const testAttachments = [
-  "Hinweise.txt", "Archiv.zip", "Rechnung.pdf", "Foto.jpg", "Plan.xlsx", "Entwurf.docx",
-  "Vortrag.pptx", "Nachricht.eml", "Audio.mp3", "Auswertung-mit-einem-laengeren-Dateinamen.csv"
+  "Hinweise.txt",
+  "Archiv.zip",
+  "Rechnung.pdf",
+  "Foto.jpg",
+  "Plan.xlsx",
+  "Entwurf.docx",
+  "Vortrag.pptx",
+  "Nachricht.eml",
+  "Audio.mp3",
+  "Auswertung-mit-einem-laengeren-Dateinamen.csv"
 ].map((name, index) => ({ id: index + 1, name }));
 const testFileIcon = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAWSURBVDhPY2Bg+P+fYRSMglEwChgYABVvAf8QZLR7AAAAAElFTkSuQmCC",
@@ -22,53 +31,113 @@ const ruleSource = {
 
 test.beforeEach(async ({ page }) => {
   const messages: ArchiveMessage[] = [
-    { id: 1, subject: "Garten Plan", sender: "Ada", receivedAt: "2025-03-01T10:00:00Z", isRead: false, sizeBytes: 2400, hasAttachments: true },
-    { id: 2, subject: "Regal", sender: "Emil", receivedAt: "2025-03-03T10:00:00Z", isRead: true, sizeBytes: 800, hasAttachments: false },
-    { id: 3, subject: "Garten Markt", sender: "Kim", receivedAt: "2025-03-02T10:00:00Z", isRead: false, sizeBytes: null, hasAttachments: false },
-    { id: 4, subject: "Neue Mail", sender: "Test", receivedAt: null, isRead: false, sizeBytes: 1_500_000, hasAttachments: false },
-    { id: 5, subject: "Gesendete Mail", sender: "empfaenger@example.test", receivedAt: "2025-03-04T10:00:00Z", isRead: true, sizeBytes: 1200, hasAttachments: false }
+    {
+      id: 1,
+      subject: "Garten Plan",
+      sender: "Ada",
+      receivedAt: "2025-03-01T10:00:00Z",
+      isRead: false,
+      sizeBytes: 2400,
+      hasAttachments: true
+    },
+    {
+      id: 2,
+      subject: "Regal",
+      sender: "Emil",
+      receivedAt: "2025-03-03T10:00:00Z",
+      isRead: true,
+      sizeBytes: 800,
+      hasAttachments: false
+    },
+    {
+      id: 3,
+      subject: "Garten Markt",
+      sender: "Kim",
+      receivedAt: "2025-03-02T10:00:00Z",
+      isRead: false,
+      sizeBytes: null,
+      hasAttachments: false
+    },
+    {
+      id: 4,
+      subject: "Neue Mail",
+      sender: "Test",
+      receivedAt: null,
+      isRead: false,
+      sizeBytes: 1_500_000,
+      hasAttachments: false
+    },
+    {
+      id: 5,
+      subject: "Gesendete Mail",
+      sender: "empfaenger@example.test",
+      receivedAt: "2025-03-04T10:00:00Z",
+      isRead: true,
+      sizeBytes: 1200,
+      hasAttachments: false
+    }
   ];
-  const messageFolders = new Map([[1, "Haus"], [2, "Haus"], [3, "Ebay"], [4, "Inbox"], [5, "Gesendet"]]);
-  const folderIds = new Map([["Haus", 1], ["Ebay", 2], ["Inbox", 3], ["Papierkorb", 4], ["Gesendet", 5]]);
+  const messageFolders = new Map([
+    [1, "Haus"],
+    [2, "Haus"],
+    [3, "Ebay"],
+    [4, "Inbox"],
+    [5, "Gesendet"]
+  ]);
+  const folderIds = new Map([
+    ["Haus", 1],
+    ["Ebay", 2],
+    ["Inbox", 3],
+    ["Papierkorb", 4],
+    ["Gesendet", 5]
+  ]);
   const trashFolder = "Papierkorb";
-  const systemFolders = new Map([["inbox", "Inbox"], ["trash", trashFolder], ["sent", "Gesendet"]]);
-  const folderType = (name: string | undefined) => [...systemFolders].find(([, label]) => label === name)?.[0] ?? "custom";
+  const systemFolders = new Map([
+    ["inbox", "Inbox"],
+    ["trash", trashFolder],
+    ["sent", "Gesendet"]
+  ]);
+  const folderType = (name: string | undefined) =>
+    [...systemFolders].find(([, label]) => label === name)?.[0] ?? "custom";
   let folderOrder = [3, 1, 2, 5];
   let nextFolderId = 6;
   const folderRetention = new Map<number, number>([[4, 90]]);
   const rules: MailRule[] = [];
   let nextRuleId = 1;
-  const accounts: ArchiveAccount[] = [{
-    id: 1,
-    displayName: "Privat",
-    accountType: "pop3",
-    lastFetchAt: "2027-01-01T10:58:28.0684577+00:00",
-    lastFetchStatus: "No such host is known.",
-    pop3Host: "pop3.web.de",
-    pop3Port: 995,
-    pop3SocketOptions: "SslOnConnect",
-    pop3UserName: "privat@example.test",
-    pop3PollIntervalMinutes: 15,
-    pop3RetentionMonths: 3,
-    smtpHost: "smtp.web.de",
-    smtpPort: 587,
-    smtpSocketOptions: "StartTls"
-  }, {
-    id: 2,
-    displayName: "Thunderbird",
-    accountType: "archive",
-    lastFetchAt: null,
-    lastFetchStatus: null,
-    pop3Host: null,
-    pop3Port: null,
-    pop3SocketOptions: null,
-    pop3UserName: null,
-    pop3PollIntervalMinutes: null,
-    pop3RetentionMonths: null,
-    smtpHost: null,
-    smtpPort: null,
-    smtpSocketOptions: null
-  }];
+  const accounts: ArchiveAccount[] = [
+    {
+      id: 1,
+      displayName: "Privat",
+      accountType: "pop3",
+      lastFetchAt: "2027-01-01T10:58:28.0684577+00:00",
+      lastFetchStatus: "No such host is known.",
+      pop3Host: "pop3.web.de",
+      pop3Port: 995,
+      pop3SocketOptions: "SslOnConnect",
+      pop3UserName: "privat@example.test",
+      pop3PollIntervalMinutes: 15,
+      pop3RetentionMonths: 3,
+      smtpHost: "smtp.web.de",
+      smtpPort: 587,
+      smtpSocketOptions: "StartTls"
+    },
+    {
+      id: 2,
+      displayName: "Thunderbird",
+      accountType: "archive",
+      lastFetchAt: null,
+      lastFetchStatus: null,
+      pop3Host: null,
+      pop3Port: null,
+      pop3SocketOptions: null,
+      pop3UserName: null,
+      pop3PollIntervalMinutes: null,
+      pop3RetentionMonths: null,
+      smtpHost: null,
+      smtpPort: null,
+      smtpSocketOptions: null
+    }
+  ];
   let nextAccountId = 3;
   const folderName = (id: number) => [...folderIds].find(([, candidate]) => candidate === id)?.[0];
   const moveFolderMembers = (source: string, target: string) => {
@@ -78,20 +147,23 @@ test.beforeEach(async ({ page }) => {
   };
   const folderCounts = (members: ArchiveMessage[]) => ({
     count: members.length,
-    unreadCount: members.filter(message => !message.isRead).length
+    unreadCount: members.filter((message) => !message.isRead).length
   });
-  const ruleTargetName = (input: MailRuleInput) => input.targetFolderId === null ? null : folderName(input.targetFolderId) ?? null;
+  const ruleTargetName = (input: MailRuleInput) =>
+    input.targetFolderId === null ? null : (folderName(input.targetFolderId) ?? null);
 
-  await page.context().route("**/api/**", async route => {
+  await page.context().route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/folders" && route.request().method() === "GET") {
       await route.fulfill({
-        json: [...folderOrder, folderIds.get(trashFolder)!].map(id => {
+        json: [...folderOrder, folderIds.get(trashFolder)!].map((id) => {
           const name = folderName(id);
           return {
-            id, name, type: folderType(name),
+            id,
+            name,
+            type: folderType(name),
             retentionDays: folderRetention.get(id) ?? null,
-            ...folderCounts(messages.filter(message => messageFolders.get(message.id) === name))
+            ...folderCounts(messages.filter((message) => messageFolders.get(message.id) === name))
           };
         })
       });
@@ -120,13 +192,15 @@ test.beforeEach(async ({ page }) => {
     const accountTest = url.pathname.match(/^\/api\/accounts\/(\d+)\/test$/);
     if (accountTest && route.request().method() === "POST") {
       const id = Number(accountTest[1]);
-      const account = accounts.find(candidate => candidate.id === id);
+      const account = accounts.find((candidate) => candidate.id === id);
       if (account) {
         if (account.accountType === "pop3") account.lastFetchStatus = null;
-        await route.fulfill({ json: {
-          pop3: { status: "ok", message: null },
-          smtp: { status: "failed", message: "SMTP-Anmeldung fehlgeschlagen" }
-        } });
+        await route.fulfill({
+          json: {
+            pop3: { status: "ok", message: null },
+            smtp: { status: "failed", message: "SMTP-Anmeldung fehlgeschlagen" }
+          }
+        });
         return;
       }
     }
@@ -134,7 +208,7 @@ test.beforeEach(async ({ page }) => {
     const managedAccount = url.pathname.match(/^\/api\/accounts\/(\d+)$/);
     if (managedAccount) {
       const id = Number(managedAccount[1]);
-      const index = accounts.findIndex(account => account.id === id);
+      const index = accounts.findIndex((account) => account.id === id);
       if (index >= 0) {
         if (route.request().method() === "PUT") {
           const input = route.request().postDataJSON() as ArchiveAccountInput;
@@ -176,7 +250,7 @@ test.beforeEach(async ({ page }) => {
     const managedRule = url.pathname.match(/^\/api\/rules\/(\d+)$/);
     if (managedRule) {
       const id = Number(managedRule[1]);
-      const index = rules.findIndex(rule => rule.id === id);
+      const index = rules.findIndex((rule) => rule.id === id);
       if (index >= 0) {
         if (route.request().method() === "PUT") {
           const input = route.request().postDataJSON() as MailRuleInput;
@@ -195,13 +269,18 @@ test.beforeEach(async ({ page }) => {
 
     const execution = url.pathname.match(/^\/api\/rules\/(\d+)\/execute$/);
     if (execution && route.request().method() === "POST") {
-      const rule = rules.find(candidate => candidate.id === Number(execution[1]));
+      const rule = rules.find((candidate) => candidate.id === Number(execution[1]));
       if (rule) {
         const destination = rule.targetFolderName;
-        const matches = messages.filter(message => messageFolders.get(message.id) !== trashFolder &&
-          ((destination && messageFolders.get(message.id) !== destination) || (rule.markAsRead && !message.isRead)) &&
-          rule.conditions.every(condition => condition.field === "subject" &&
-            message.subject.toLowerCase().includes(condition.value.toLowerCase())));
+        const matches = messages.filter(
+          (message) =>
+            messageFolders.get(message.id) !== trashFolder &&
+            ((destination && messageFolders.get(message.id) !== destination) || (rule.markAsRead && !message.isRead)) &&
+            rule.conditions.every(
+              (condition) =>
+                condition.field === "subject" && message.subject.toLowerCase().includes(condition.value.toLowerCase())
+            )
+        );
         for (const message of matches) {
           if (destination) messageFolders.set(message.id, destination);
           if (rule.markAsRead) message.isRead = true;
@@ -234,7 +313,7 @@ test.beforeEach(async ({ page }) => {
       if (source && target) {
         moveFolderMembers(source, target);
         folderIds.delete(source);
-        folderOrder = folderOrder.filter(id => id !== sourceId);
+        folderOrder = folderOrder.filter((id) => id !== sourceId);
         await route.fulfill({ status: 204 });
         return;
       }
@@ -267,7 +346,7 @@ test.beforeEach(async ({ page }) => {
           folderIds.set(name, id);
         } else {
           moveFolderMembers(previous, "Inbox");
-          folderOrder = folderOrder.filter(candidate => candidate !== id);
+          folderOrder = folderOrder.filter((candidate) => candidate !== id);
         }
         await route.fulfill({ status: 204 });
         return;
@@ -276,15 +355,17 @@ test.beforeEach(async ({ page }) => {
 
     if (url.pathname === "/api/messages") {
       const { searchParams } = url;
-      const folder = folderName(Number(searchParams.get("folderId"))) ??
-        systemFolders.get(searchParams.get("systemFolder") ?? "") ?? searchParams.get("folder");
+      const folder =
+        folderName(Number(searchParams.get("folderId"))) ??
+        systemFolders.get(searchParams.get("systemFolder") ?? "") ??
+        searchParams.get("folder");
       const term = searchParams.get("search") ?? "";
       const sort = searchParams.get("sort");
       const direction = searchParams.get("direction") === "asc" ? 1 : -1;
       const offset = Number(searchParams.get("offset") ?? 0);
       const pageSize = Number(searchParams.get("limit") ?? 25);
       const matches = messages
-        .filter(message => messageFolders.get(message.id) === folder && message.subject.includes(term))
+        .filter((message) => messageFolders.get(message.id) === folder && message.subject.includes(term))
         .sort((left, right) => {
           if (sort === "hasAttachments") {
             return direction * (Number(left.hasAttachments) - Number(right.hasAttachments));
@@ -297,7 +378,9 @@ test.beforeEach(async ({ page }) => {
           const field = sort === "subject" || sort === "sender" ? sort : "receivedAt";
           return direction * (left[field] ?? "").localeCompare(right[field] ?? "");
         });
-      await route.fulfill({ json: { messages: matches.slice(offset, offset + pageSize), total: matches.length, pageSize } });
+      await route.fulfill({
+        json: { messages: matches.slice(offset, offset + pageSize), total: matches.length, pageSize }
+      });
       return;
     }
 
@@ -327,7 +410,7 @@ test.beforeEach(async ({ page }) => {
 
     const read = url.pathname.match(/^\/api\/messages\/(\d+)\/read$/);
     if (read && ["PUT", "DELETE"].includes(route.request().method())) {
-      const message = messages.find(item => item.id === Number(read[1]));
+      const message = messages.find((item) => item.id === Number(read[1]));
       if (message) {
         message.isRead = route.request().method() === "PUT";
         await route.fulfill({ status: 204 });
@@ -336,9 +419,17 @@ test.beforeEach(async ({ page }) => {
     }
 
     if (url.pathname === "/api/compose/new" && route.request().method() === "GET") {
-      await route.fulfill({ json: {
-        to: "", cc: "", bcc: "", subject: "", body: "", attachments: [], canSend: true
-      } });
+      await route.fulfill({
+        json: {
+          to: "",
+          cc: "",
+          bcc: "",
+          subject: "",
+          body: "",
+          attachments: [],
+          canSend: true
+        }
+      });
       return;
     }
 
@@ -350,15 +441,17 @@ test.beforeEach(async ({ page }) => {
     const compose = url.pathname.match(/^\/api\/messages\/1\/compose\/(reply|forward)$/);
     if (compose && route.request().method() === "GET") {
       const reply = compose[1] === "reply";
-      await route.fulfill({ json: {
-        to: reply ? "antwort@example.test" : "",
-        cc: "",
-        bcc: "",
-        subject: reply ? "Re: Garten Plan" : "Fwd: Garten Plan",
-        body: reply ? "\n\n> Beispiel" : "\n\nWeitergeleitete Nachricht\nBeispiel",
-        attachments: reply ? [] : testAttachments,
-        canSend: true
-      } });
+      await route.fulfill({
+        json: {
+          to: reply ? "antwort@example.test" : "",
+          cc: "",
+          bcc: "",
+          subject: reply ? "Re: Garten Plan" : "Fwd: Garten Plan",
+          body: reply ? "\n\n> Beispiel" : "\n\nWeitergeleitete Nachricht\nBeispiel",
+          attachments: reply ? [] : testAttachments,
+          canSend: true
+        }
+      });
       return;
     }
 
@@ -376,7 +469,7 @@ test.beforeEach(async ({ page }) => {
 
     const opened = url.pathname.match(/^\/api\/messages\/(\d+)$/);
     if (opened && route.request().method() === "GET") {
-      const message = messages.find(item => item.id === Number(opened[1]));
+      const message = messages.find((item) => item.id === Number(opened[1]));
       if (message) {
         await route.fulfill({
           json: {
@@ -396,8 +489,11 @@ test.beforeEach(async ({ page }) => {
     }
 
     const formatted = url.pathname.match(/^\/api\/messages\/(\d+)\/html$/);
-    if (formatted && route.request().method() === "GET" &&
-      messages.some(message => message.id === Number(formatted[1]))) {
+    if (
+      formatted &&
+      route.request().method() === "GET" &&
+      messages.some((message) => message.id === Number(formatted[1]))
+    ) {
       await route.fulfill({
         contentType: "text/html; charset=utf-8",
         body: "<!DOCTYPE html><html><body><p>Formatierte Mail</p></body></html>"
@@ -434,7 +530,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("starts in the inbox and omits the all-messages entry", async ({ page }) => {
-  const inboxRequest = page.waitForRequest(request => {
+  const inboxRequest = page.waitForRequest((request) => {
     const url = new URL(request.url());
     return url.pathname === "/api/messages" && url.searchParams.get("systemFolder") === "inbox";
   });
@@ -469,7 +565,7 @@ test("emphasizes unread folder counts and large mail sizes", async ({ page }) =>
 
 test("reloads messages when the server sends a messages-changed event", async ({ page }) => {
   let events = 0;
-  await page.route("**/api/events", async route => {
+  await page.route("**/api/events", async (route) => {
     events++;
     await route.fulfill({
       status: 200,
@@ -478,7 +574,7 @@ test("reloads messages when the server sends a messages-changed event", async ({
     });
   });
   let messageRequests = 0;
-  page.on("request", request => {
+  page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/messages") messageRequests++;
   });
   await page.goto("/");
@@ -497,7 +593,7 @@ test("shows the recipient column in the sent folder", async ({ page }) => {
 
 test("shows attachments in a dropdown and opens files or saves all as ZIP", async ({ page }) => {
   const fileRequests: string[] = [];
-  page.context().on("request", request => {
+  page.context().on("request", (request) => {
     if (/\/api\/messages\/\d+\/attachments(?:\/|\.zip)/.test(request.url())) {
       fileRequests.push(request.url());
     }
@@ -529,7 +625,7 @@ test("shows attachments in a dropdown and opens files or saves all as ZIP", asyn
   await expect(items).toHaveCount(testAttachments.length + 1);
   await expect(items.last()).toHaveText("Alle als ZIP speichern");
   await expect(menu.locator("hr.attachment-menu-separator + a")).toHaveText("Alle als ZIP speichern");
-  await expect(menu.locator(".attachment-name")).toHaveText(testAttachments.map(file => file.name));
+  await expect(menu.locator(".attachment-name")).toHaveText(testAttachments.map((file) => file.name));
 
   const text = menu.getByRole("menuitem", { name: "Hinweise.txt", exact: true });
   const zip = menu.getByRole("menuitem", { name: "Archiv.zip", exact: true });
@@ -546,8 +642,7 @@ test("shows attachments in a dropdown and opens files or saves all as ZIP", asyn
   await expect(zip.locator(".attachment-icon-fallback")).toBeVisible();
   await expect(zip.locator(".attachment-icon-fallback")).toHaveCSS("width", "16px");
   await expect(zip.locator(".attachment-icon-fallback")).toHaveCSS("height", "16px");
-  await expect(menu.getByRole("menuitem", { name: "Rechnung.pdf" }).locator(".attachment-icon"))
-    .toHaveText("PDF");
+  await expect(menu.getByRole("menuitem", { name: "Rechnung.pdf" }).locator(".attachment-icon")).toHaveText("PDF");
 
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
@@ -567,7 +662,9 @@ test("shows attachments in a dropdown and opens files or saves all as ZIP", asyn
   expect((await allEvent).suggestedFilename()).toBe("Anhaenge-1.zip");
 });
 
-test("combines a folder with text search, preserves sorting on reload, and moves mail between folders by dragging", async ({ page }) => {
+test("combines a folder with text search, preserves sorting on reload, and moves mail between folders by dragging", async ({
+  page
+}) => {
   await page.goto("/");
   await folder(page, "Haus").click();
   await page.getByRole("button", { name: "Betreff" }).click();
@@ -600,22 +697,24 @@ test("opening a message marks it read and makes only web or mail links clickable
   const inboxCount = folder(page, "Inbox").locator(".folder-count");
   await expect(hausCount).toHaveText("1 / 2");
   await expect(inboxCount).toHaveText("1 / 1");
-  const baselines = await folder(page, "Haus").locator(".folder-label").evaluate(label => {
-    return Array.from(label.children, element => {
-      const marker = document.createElement("span");
-      marker.style.cssText = "display:inline-block;width:0;height:0";
-      element.append(marker);
-      const position = marker.getBoundingClientRect().top;
-      marker.remove();
-      return position;
+  const baselines = await folder(page, "Haus")
+    .locator(".folder-label")
+    .evaluate((label) => {
+      return Array.from(label.children, (element) => {
+        const marker = document.createElement("span");
+        marker.style.cssText = "display:inline-block;width:0;height:0";
+        element.append(marker);
+        const position = marker.getBoundingClientRect().top;
+        marker.remove();
+        return position;
+      });
     });
-  });
   expect(baselines[0]).toBe(baselines[1]);
   await expect(folder(page, "Papierkorb").locator(".folder-count")).toHaveText("0 / 0");
   await expect(subject).toHaveCSS("font-weight", "650");
   await expect(page.getByRole("button", { name: "Regal" })).toHaveCSS("font-weight", "400");
 
-  const saved = page.waitForResponse(response => response.url().endsWith("/messages/1/read") && response.ok());
+  const saved = page.waitForResponse((response) => response.url().endsWith("/messages/1/read") && response.ok());
   await subject.click();
   const metaDetails = page.locator(".message-detail-meta");
   await expect(metaDetails).not.toHaveJSProperty("open", true);
@@ -624,16 +723,22 @@ test("opening a message marks it read and makes only web or mail links clickable
   await expect(page.locator(".message-detail-header")).toHaveCSS("border-bottom-width", "0px");
   await metaDetails.locator("summary").click();
   await expect(metaDetails).toHaveJSProperty("open", true);
-  const size = page.locator(".message-meta dt").filter({ hasText: /^Größe$/ }).locator("+ dd");
+  const size = page
+    .locator(".message-meta dt")
+    .filter({ hasText: /^Größe$/ })
+    .locator("+ dd");
   await expect(size).toHaveText("2,4 kB");
   await expect(size).toHaveAttribute("title", "2400 B");
   await expect(page.locator(".detail-view-card")).toHaveCSS("overflow", "hidden");
-  await expect(page.locator(".message-detail-header .detail-actions").getByRole("button", { name: /Zur Nachrichtenliste/ }))
-    .toBeVisible();
+  await expect(
+    page.locator(".message-detail-header .detail-actions").getByRole("button", { name: /Zur Nachrichtenliste/ })
+  ).toBeVisible();
   await expect(page.locator("iframe.message-html-frame")).toBeVisible();
   await expect(page.locator(".message-body")).toHaveCount(0);
   const headerTop = (await page.locator(".message-detail-header").boundingBox())!.y;
-  await page.locator(".message-detail-content").evaluate(content => { content.scrollTop = content.scrollHeight; });
+  await page.locator(".message-detail-content").evaluate((content) => {
+    content.scrollTop = content.scrollHeight;
+  });
   expect(Math.abs((await page.locator(".message-detail-header").boundingBox())!.y - headerTop)).toBeLessThan(1);
   await page.getByRole("button", { name: "Textansicht", exact: true }).click();
   const bodyLink = page.getByRole("link", { name: "https://example.test/termine" });
@@ -706,8 +811,9 @@ test("moves a message to another folder from the detail action menu", async ({ p
   await expect(menu).toBeHidden();
   await move.click();
   await expect(menu).toBeVisible();
-  const moved = page.waitForRequest(request =>
-    request.method() === "PUT" && request.url().endsWith("/api/messages/1/folder"));
+  const moved = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().endsWith("/api/messages/1/folder")
+  );
   await menu.getByRole("menuitem", { name: "Ebay", exact: true }).click();
   expect((await moved).postDataJSON()).toEqual({ folderId: 2 });
   await expect(menu).toBeHidden();
@@ -733,7 +839,7 @@ test("fills formatted content to the bottom for messages without attachments", a
   await expect(page.getByRole("button", { name: "Anhänge", exact: true })).toHaveCount(0);
   const contentBox = (await content.boundingBox())!;
   const frameBox = (await frame.boundingBox())!;
-  const bottomPadding = await content.evaluate(element => parseFloat(getComputedStyle(element).paddingBottom));
+  const bottomPadding = await content.evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom));
   expect(Math.abs(contentBox.y + contentBox.height - bottomPadding - frameBox.y - frameBox.height)).toBeLessThan(2);
 });
 
@@ -745,7 +851,10 @@ test("offers reply and forward in the message detail view", async ({ page }) => 
   await expect(reply).toHaveAttribute("title", "Antworten");
   await expect(reply).toHaveText("");
   await expect(reply.locator("svg.button-icon")).toBeVisible();
-  await expect(reply.locator("svg.button-icon path").first()).toHaveJSProperty("namespaceURI", "http://www.w3.org/2000/svg");
+  await expect(reply.locator("svg.button-icon path").first()).toHaveJSProperty(
+    "namespaceURI",
+    "http://www.w3.org/2000/svg"
+  );
   const forward = page.getByRole("button", { name: "Weiterleiten", exact: true });
   await expect(forward).toBeVisible();
   await expect(forward).toHaveAttribute("title", "Weiterleiten");
@@ -755,7 +864,8 @@ test("offers reply and forward in the message detail view", async ({ page }) => 
   await expect(originalLink.locator("svg.button-icon")).toBeVisible();
   await expect(page.getByRole("button", { name: "Löschen", exact: true })).toHaveAttribute("title", "Löschen");
   await expect(page.getByRole("button", { name: "Löschen", exact: true }).locator("svg.button-icon")).toBeVisible();
-  const back = page.locator(".message-detail-header .detail-actions")
+  const back = page
+    .locator(".message-detail-header .detail-actions")
     .getByRole("button", { name: /Zur Nachrichtenliste/ });
   await expect(back).toBeVisible();
   await expect(back).toHaveAttribute("title", "Zur Nachrichtenliste");
@@ -782,7 +892,9 @@ test("offers reply and forward in the message detail view", async ({ page }) => 
   await expect(page.getByLabel("An", { exact: true })).toHaveValue("antwort@example.test");
 });
 
-test("uses a message row menu to change read status and compose reply and forward inside MailStorage", async ({ page }) => {
+test("uses a message row menu to change read status and compose reply and forward inside MailStorage", async ({
+  page
+}) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/?folder=Haus");
   const row = page.getByRole("row", { name: /Garten Plan/ });
@@ -826,7 +938,9 @@ test("uses a message row menu to change read status and compose reply and forwar
   await page.getByLabel("Cc", { exact: true }).fill("kopie@example.test");
   await page.getByLabel("Bcc", { exact: true }).fill("blind@example.test");
   await page.getByLabel("Nachricht", { exact: true }).fill("Meine Weiterleitung");
-  const sent = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith("/compose/forward"));
+  const sent = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/compose/forward")
+  );
   await page.getByRole("button", { name: "Senden", exact: true }).click();
   expect((await sent).postDataJSON()).toEqual({
     to: "ziel@example.test",
@@ -863,7 +977,7 @@ test("writes a new mail with cc, bcc, dropped attachments and confirms cancellin
   await page.getByLabel("Betreff").fill("Neue Nachricht");
   await page.getByLabel("Nachricht", { exact: true }).fill("Hallo zusammen");
 
-  await page.getByRole("region", { name: "Anhänge" }).evaluate(element => {
+  await page.getByRole("region", { name: "Anhänge" }).evaluate((element) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File(["Inhalt"], "Notiz.txt", { type: "text/plain" }));
     element.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer }));
@@ -871,8 +985,9 @@ test("writes a new mail with cc, bcc, dropped attachments and confirms cancellin
   });
   await expect(page.getByRole("region", { name: "Anhänge" })).toContainText("Notiz.txt");
 
-  const sent = page.waitForRequest(request =>
-    request.method() === "POST" && request.url().endsWith("/api/compose/new"));
+  const sent = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/api/compose/new")
+  );
   await page.getByRole("button", { name: "Senden", exact: true }).click();
   expect((await sent).postDataJSON()).toEqual({
     to: "empfaenger@example.test",
@@ -906,7 +1021,7 @@ test("inserts emojis from the visual picker at the cursor", async ({ page }) => 
   await page.getByRole("button", { name: "Neue E-Mail schreiben" }).click();
   const body = page.getByLabel("Nachricht", { exact: true });
   await body.fill("Hallo Welt");
-  await body.evaluate(element => {
+  await body.evaluate((element) => {
     const textarea = element as HTMLTextAreaElement;
     textarea.focus();
     textarea.setSelectionRange(5, 5);
@@ -925,7 +1040,7 @@ test("inserts emojis from the visual picker at the cursor", async ({ page }) => 
 
   const subject = page.getByLabel("Betreff");
   await subject.fill("Gruß");
-  await subject.evaluate(element => {
+  await subject.evaluate((element) => {
     const input = element as HTMLInputElement;
     input.focus();
     input.setSelectionRange(4, 4);
@@ -945,7 +1060,7 @@ test("inserts emojis from the visual picker at the cursor", async ({ page }) => 
 
 test("creates a rule with selected addresses, subject and body text from the message menu", async ({ page }) => {
   const mailRequests: string[] = [];
-  page.on("request", request => {
+  page.on("request", (request) => {
     if (new URL(request.url()).pathname.startsWith("/api/messages/1")) mailRequests.push(request.url());
   });
   await page.goto("/?folderId=1");
@@ -954,25 +1069,30 @@ test("creates a rule with selected addresses, subject and body text from the mes
   await expect(page.getByRole("main", { name: "Regel-Verwaltung" })).toBeVisible();
   const suggestions = page.getByLabel("Aus der Mail übernehmen");
   await expect(suggestions.getByRole("option")).toContainText([
-    "Vorschlag wählen", "Absender · ada@example.test", "Empfänger · garten@example.test",
-    "Empfänger · team@example.test", "Betreff · Garten Plan"
+    "Vorschlag wählen",
+    "Absender · ada@example.test",
+    "Empfänger · garten@example.test",
+    "Empfänger · team@example.test",
+    "Betreff · Garten Plan"
   ]);
   await suggestions.selectOption({ label: "Absender · ada@example.test" });
   await suggestions.selectOption({ label: "Empfänger · team@example.test" });
   await suggestions.selectOption({ label: "Betreff · Garten Plan" });
   await page.getByText("Text aus der Mail übernehmen", { exact: true }).click();
   const excerpt = "geht es um\nden Garten";
-  await page.getByRole("textbox", { name: "Mailtext", exact: true }).evaluate((textarea: HTMLTextAreaElement, value) => {
-    const start = textarea.value.indexOf(value);
-    textarea.focus();
-    textarea.setSelectionRange(start, start + value.length);
-  }, excerpt);
+  await page
+    .getByRole("textbox", { name: "Mailtext", exact: true })
+    .evaluate((textarea: HTMLTextAreaElement, value) => {
+      const start = textarea.value.indexOf(value);
+      textarea.focus();
+      textarea.setSelectionRange(start, start + value.length);
+    }, excerpt);
   await page.getByRole("button", { name: "Markierten Text übernehmen" }).click();
   await expect(page.getByRole("textbox", { name: "Wert für Bedingung 4" })).toHaveValue(excerpt);
 
   await page.getByRole("textbox", { name: "Regelname" }).fill("Gartentermine");
   await page.getByLabel("Zielordner").selectOption({ label: "Haus" });
-  const saved = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith("/api/rules"));
+  const saved = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/rules"));
   await page.getByRole("button", { name: "Regel speichern" }).click();
   const input = (await saved).postDataJSON() as MailRuleInput;
   expect(input.conditions).toEqual([
@@ -983,7 +1103,7 @@ test("creates a rule with selected addresses, subject and body text from the mes
   ]);
   await expect(page.locator(".managed-rule")).toContainText("Gartentermine");
   await expect(suggestions).toHaveCount(0);
-  expect(mailRequests.map(url => new URL(url).pathname)).toEqual(["/api/messages/1/rule-source"]);
+  expect(mailRequests.map((url) => new URL(url).pathname)).toEqual(["/api/messages/1/rule-source"]);
 });
 
 test("moves a message from its folder into the trash and keeps the original available", async ({ page }) => {
@@ -1012,7 +1132,7 @@ test("moves a dragged message to the paper bin without opening it", async ({ pag
   const trash = folder(page, "Papierkorb");
   const table = page.getByRole("table", { name: "Nachrichten" });
   await expect(table).toBeVisible();
-  const tableTop = await table.evaluate(element => element.getBoundingClientRect().top);
+  const tableTop = await table.evaluate((element) => element.getBoundingClientRect().top);
   await message.dragTo(trash);
 
   const notice = page.getByRole("status");
@@ -1020,7 +1140,7 @@ test("moves a dragged message to the paper bin without opening it", async ({ pag
   await expect(notice).toHaveCSS("position", "fixed");
   await expect(notice).toHaveCSS("bottom", "16px");
   await expect(notice).toHaveCSS("right", "16px");
-  expect(await table.evaluate(element => element.getBoundingClientRect().top)).toBe(tableTop);
+  expect(await table.evaluate((element) => element.getBoundingClientRect().top)).toBe(tableTop);
   await expect(message).toHaveCount(0);
   await expect(folder(page, "Haus").locator(".folder-count")).toHaveText("0 / 1");
   await expect(trash.locator(".folder-count")).toHaveText("1 / 1");
@@ -1036,7 +1156,8 @@ test("uses a unified dark header and compact list padding", async ({ page }) => 
   await page.goto("/");
   await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgb(23, 41, 35)");
   await expect(page.getByRole("link", { name: "MailStorage Startseite" })).toHaveCSS(
-    "background-color", "rgba(0, 0, 0, 0)"
+    "background-color",
+    "rgba(0, 0, 0, 0)"
   );
   await expect(page.getByRole("main")).toHaveCSS("padding-left", "4px");
   await expect(page.getByRole("navigation", { name: "Ordner" }).getByRole("heading")).toHaveCount(0);
@@ -1054,40 +1175,51 @@ test("fills each page with complete rows at different window heights without scr
     sizeBytes: 1200,
     hasAttachments: false
   }));
-  await page.route(url => url.pathname === "/api/messages", async route => {
-    const parameters = new URL(route.request().url()).searchParams;
-    const offset = Number(parameters.get("offset") ?? 0);
-    const pageSize = Number(parameters.get("limit") ?? 25);
-    await route.fulfill({ json: { messages: messages.slice(offset, offset + pageSize), total: messages.length, pageSize } });
-  });
+  await page.route(
+    (url) => url.pathname === "/api/messages",
+    async (route) => {
+      const parameters = new URL(route.request().url()).searchParams;
+      const offset = Number(parameters.get("offset") ?? 0);
+      const pageSize = Number(parameters.get("limit") ?? 25);
+      await route.fulfill({
+        json: { messages: messages.slice(offset, offset + pageSize), total: messages.length, pageSize }
+      });
+    }
+  );
 
   await page.setViewportSize({ width: 1917, height: 1014 });
   await page.goto("/");
   const rows = page.locator("tbody tr");
   const verifyCapacity = async () => {
     const card = page.locator(".list-card");
-    const metrics = () => card.evaluate(element => {
-      const table = element.querySelector("table")!;
-      const row = table.querySelector("tbody tr")!;
-      const pagination = element.querySelector(".pagination")!;
-      const height = row.getBoundingClientRect().height;
-      const available = element.getBoundingClientRect().height - 2
-        - table.tHead!.getBoundingClientRect().height - pagination.getBoundingClientRect().height;
-      return {
-        spare: Math.round(available - table.tBodies[0].rows.length * height),
-        rowHeight: height,
-        overflow: Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-      };
-    });
-    await expect.poll(async () => {
-      const { spare, rowHeight, overflow } = await metrics();
-      return spare >= 0 && spare < rowHeight && overflow === 0;
-    }).toBe(true);
+    const metrics = () =>
+      card.evaluate((element) => {
+        const table = element.querySelector("table")!;
+        const row = table.querySelector("tbody tr")!;
+        const pagination = element.querySelector(".pagination")!;
+        const height = row.getBoundingClientRect().height;
+        const available =
+          element.getBoundingClientRect().height -
+          2 -
+          table.tHead!.getBoundingClientRect().height -
+          pagination.getBoundingClientRect().height;
+        return {
+          spare: Math.round(available - table.tBodies[0].rows.length * height),
+          rowHeight: height,
+          overflow: Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+        };
+      });
+    await expect
+      .poll(async () => {
+        const { spare, rowHeight, overflow } = await metrics();
+        return spare >= 0 && spare < rowHeight && overflow === 0;
+      })
+      .toBe(true);
     await expect(rows.last()).toBeInViewport({ ratio: 1 });
     const pagination = page.locator(".pagination");
     await expect(pagination).toHaveCSS("height", "37px");
     const footer = (await pagination.boundingBox())!;
-    const topBorder = await pagination.evaluate(element => parseFloat(getComputedStyle(element).borderTopWidth));
+    const topBorder = await pagination.evaluate((element) => parseFloat(getComputedStyle(element).borderTopWidth));
     expect(page.viewportSize()!.height - (footer.y + footer.height)).toBeLessThan(9);
     for (const name of ["Zurück", "Weiter"]) {
       const button = pagination.getByRole("button", { name });
@@ -1102,7 +1234,9 @@ test("fills each page with complete rows at different window heights without scr
   expect((await tableHeader.boundingBox())!.height).toBeLessThan(31);
   const desktopCount = await rows.count();
   expect(desktopCount).toBeGreaterThan(25);
-  const sidebarBackground = await page.locator(".sidebar").evaluate(element => getComputedStyle(element).backgroundColor);
+  const sidebarBackground = await page
+    .locator(".sidebar")
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect(page.getByRole("main")).toHaveCSS("background-color", sidebarBackground);
   await expect(page.getByRole("table", { name: "Nachrichten" })).toHaveCSS("background-color", sidebarBackground);
 
@@ -1125,7 +1259,10 @@ test("moves and changes read status for all marked mails on the visible page", a
   const selectAll = page.getByRole("checkbox", { name: "Alle sichtbaren Mails auswählen" });
   await garden.getByRole("checkbox").check();
   await expect(selectAll).toHaveJSProperty("indeterminate", true);
-  await page.getByRole("columnheader").filter({ has: selectAll }).click({ position: { x: 3, y: 3 } });
+  await page
+    .getByRole("columnheader")
+    .filter({ has: selectAll })
+    .click({ position: { x: 3, y: 3 } });
   await expect(selectAll).toBeChecked();
   await expect(shelf.getByRole("checkbox")).toBeChecked();
 
@@ -1171,11 +1308,14 @@ test("creates, renames and removes folders while keeping their messages in the a
   await page.getByRole("button", { name: "Ordner", exact: true }).click();
   await expect(page.getByRole("button", { name: /Zur Nachrichtenliste/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Ordner verwalten" })).toHaveCount(0);
-  const labelBeforeField = await page.locator('label[for="new-folder"]').evaluate(label => {
+  const labelBeforeField = await page.locator('label[for="new-folder"]').evaluate((label) => {
     const labelBounds = label.getBoundingClientRect();
     const fieldBounds = document.getElementById("new-folder")!.getBoundingClientRect();
-    return labelBounds.right <= fieldBounds.left &&
-      labelBounds.top < fieldBounds.bottom && labelBounds.bottom > fieldBounds.top;
+    return (
+      labelBounds.right <= fieldBounds.left &&
+      labelBounds.top < fieldBounds.bottom &&
+      labelBounds.bottom > fieldBounds.top
+    );
   });
   expect(labelBeforeField).toBe(true);
   await page.getByRole("textbox", { name: "Neuer Ordner" }).fill("Reisen");
@@ -1191,7 +1331,7 @@ test("creates, renames and removes folders while keeping their messages in the a
   for (const index of [0, 1, 2]) {
     await expect(hausCells.nth(index)).toHaveCSS("vertical-align", "middle");
   }
-  const tableWidth = await page.getByRole("table", { name: "Ordner verwalten" }).evaluate(table => ({
+  const tableWidth = await page.getByRole("table", { name: "Ordner verwalten" }).evaluate((table) => ({
     table: table.getBoundingClientRect().width,
     card: table.closest(".detail-card")!.getBoundingClientRect().width
   }));
@@ -1244,12 +1384,14 @@ test("keeps folder and rule forms fixed while only their tables scroll", async (
   const folderForm = page.locator(".folder-editor");
   const folderTable = page.locator(".managed-folder-table-wrapper");
   await expect(folderTable.locator(".managed-folder")).toHaveCount(30);
-  await expect.poll(() => folderTable.evaluate(table => table.scrollHeight > table.clientHeight)).toBe(true);
+  await expect.poll(() => folderTable.evaluate((table) => table.scrollHeight > table.clientHeight)).toBe(true);
   const folderFormTop = (await folderForm.boundingBox())!.y;
-  await folderTable.evaluate(table => { table.scrollTop = table.scrollHeight; });
+  await folderTable.evaluate((table) => {
+    table.scrollTop = table.scrollHeight;
+  });
   expect(Math.abs((await folderForm.boundingBox())!.y - folderFormTop)).toBeLessThan(1);
   await expect(folderForm.getByRole("textbox", { name: "Neuer Ordner" })).toBeVisible();
-  const folderCard = await page.locator(".manager-card").evaluate(card => ({
+  const folderCard = await page.locator(".manager-card").evaluate((card) => ({
     overflow: getComputedStyle(card).overflowY,
     scrollHeight: card.scrollHeight,
     clientHeight: card.clientHeight
@@ -1261,12 +1403,14 @@ test("keeps folder and rule forms fixed while only their tables scroll", async (
   const ruleForm = page.locator(".rule-form");
   const ruleTable = page.locator(".managed-rule-table-wrapper");
   await expect(ruleTable.locator(".managed-rule")).toHaveCount(25);
-  await expect.poll(() => ruleTable.evaluate(table => table.scrollHeight > table.clientHeight)).toBe(true);
+  await expect.poll(() => ruleTable.evaluate((table) => table.scrollHeight > table.clientHeight)).toBe(true);
   const ruleFormTop = (await ruleForm.boundingBox())!.y;
-  await ruleTable.evaluate(table => { table.scrollTop = table.scrollHeight; });
+  await ruleTable.evaluate((table) => {
+    table.scrollTop = table.scrollHeight;
+  });
   expect(Math.abs((await ruleForm.boundingBox())!.y - ruleFormTop)).toBeLessThan(1);
   await expect(ruleForm.getByRole("textbox", { name: "Regelname" })).toBeVisible();
-  const ruleCard = await page.locator(".manager-card").evaluate(card => ({
+  const ruleCard = await page.locator(".manager-card").evaluate((card) => ({
     overflow: getComputedStyle(card).overflowY,
     scrollHeight: card.scrollHeight,
     clientHeight: card.clientHeight
@@ -1298,8 +1442,8 @@ test("matches folder and rule row heights and stripes alternating rows", async (
   const ruleRows = page.locator(".managed-rule-table .managed-rule");
   await expect(ruleRows).toHaveCount(2);
   const ruleHeight = (await ruleRows.first().boundingBox())!.height;
-  const rulePlain = await ruleRows.first().evaluate(row => getComputedStyle(row).backgroundColor);
-  const ruleStriped = await ruleRows.nth(1).evaluate(row => getComputedStyle(row).backgroundColor);
+  const rulePlain = await ruleRows.first().evaluate((row) => getComputedStyle(row).backgroundColor);
+  const ruleStriped = await ruleRows.nth(1).evaluate((row) => getComputedStyle(row).backgroundColor);
   expect(ruleStriped).toBe("rgb(247, 250, 248)");
   expect(rulePlain).not.toBe(ruleStriped);
 
@@ -1307,8 +1451,8 @@ test("matches folder and rule row heights and stripes alternating rows", async (
   const folderRows = page.locator(".managed-folder-table .managed-folder");
   await expect(folderRows).toHaveCount(5);
   const folderHeight = (await folderRows.first().boundingBox())!.height;
-  const folderPlain = await folderRows.first().evaluate(row => getComputedStyle(row).backgroundColor);
-  const folderStriped = await folderRows.nth(1).evaluate(row => getComputedStyle(row).backgroundColor);
+  const folderPlain = await folderRows.first().evaluate((row) => getComputedStyle(row).backgroundColor);
+  const folderStriped = await folderRows.nth(1).evaluate((row) => getComputedStyle(row).backgroundColor);
   expect(Math.abs(folderHeight - ruleHeight)).toBeLessThanOrEqual(1);
   expect(folderStriped).toBe("rgb(247, 250, 248)");
   expect(folderPlain).not.toBe(folderStriped);
@@ -1381,14 +1525,21 @@ test("styles all settings views for dark mode and stripes account rows", async (
   await expect(card).toHaveCSS("background-color", "rgb(24, 43, 36)");
   const accounts = page.locator(".managed-account");
   await expect(accounts.nth(1)).toHaveCSS("background-color", "rgb(33, 55, 46)");
-  await expect(page.getByRole("button", { name: 'Konto "Privat" bearbeiten' }))
-    .toHaveCSS("background-color", "rgb(34, 55, 46)");
+  await expect(page.getByRole("button", { name: 'Konto "Privat" bearbeiten' })).toHaveCSS(
+    "background-color",
+    "rgb(34, 55, 46)"
+  );
 });
 
 test("configures an optional folder retention limit in a dialog and keeps the trash default", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Ordner", exact: true }).click();
-  await expect(page.getByRole("row", { name: /Papierkorb/ }).locator("td").nth(2)).toHaveText("90 Tage");
+  await expect(
+    page
+      .getByRole("row", { name: /Papierkorb/ })
+      .locator("td")
+      .nth(2)
+  ).toHaveText("90 Tage");
   await expect(page.getByRole("row", { name: /Haus/ }).locator("td").nth(2)).toHaveText("keine");
 
   await page.getByRole("button", { name: "Aktionen für Haus" }).click();
@@ -1407,8 +1558,9 @@ test("configures an optional folder retention limit in a dialog and keeps the tr
   await expect(hausInput).toHaveValue("365");
   await hausDialog.getByRole("button", { name: "30 Tage" }).click();
   await expect(hausInput).toHaveValue("30");
-  const saved = page.waitForRequest(request =>
-    request.method() === "PUT" && request.url().endsWith("/api/folders/1/retention"));
+  const saved = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().endsWith("/api/folders/1/retention")
+  );
   await hausDialog.getByRole("button", { name: "Übernehmen" }).click();
   expect((await saved).postDataJSON()).toEqual({ retentionDays: 30 });
   await expect(hausDialog).toBeHidden();
@@ -1422,8 +1574,9 @@ test("configures an optional folder retention limit in a dialog and keeps the tr
   await reopenedHausInput.fill("1a2b3");
   await expect(reopenedHausInput).toHaveValue("123");
   await reopenedHausInput.fill("");
-  const cleared = page.waitForRequest(request =>
-    request.method() === "PUT" && request.url().endsWith("/api/folders/1/retention"));
+  const cleared = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().endsWith("/api/folders/1/retention")
+  );
   await reopenedHausDialog.getByRole("button", { name: "Übernehmen" }).click();
   expect((await cleared).postDataJSON()).toEqual({ retentionDays: null });
   await expect(page.getByRole("row", { name: /Haus/ }).locator("td").nth(2)).toHaveText("keine");
@@ -1443,22 +1596,30 @@ test("configures an optional folder retention limit in a dialog and keeps the tr
   const trashInput = trashDialog.getByLabel("Alter in Tagen");
   await expect(trashInput).toHaveValue("90");
   await trashInput.fill("60");
-  const savedTrash = page.waitForRequest(request =>
-    request.method() === "PUT" && request.url().endsWith("/api/folders/4/retention"));
+  const savedTrash = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().endsWith("/api/folders/4/retention")
+  );
   await trashDialog.getByRole("button", { name: "Übernehmen" }).click();
   expect((await savedTrash).postDataJSON()).toEqual({ retentionDays: 60 });
   await expect(trashDialog).toBeHidden();
 
   await folder(page, "Haus").click();
-  const refreshed = page.waitForResponse(response =>
-    response.request().method() === "GET" && new URL(response.url()).pathname === "/api/folders");
+  const refreshed = page.waitForResponse(
+    (response) => response.request().method() === "GET" && new URL(response.url()).pathname === "/api/folders"
+  );
   await page.getByRole("button", { name: "Ordner", exact: true }).click();
   await refreshed;
-  await expect(page.getByRole("row", { name: /Papierkorb/ }).locator("td").nth(2)).toHaveText("60 Tage");
+  await expect(
+    page
+      .getByRole("row", { name: /Papierkorb/ })
+      .locator("td")
+      .nth(2)
+  ).toHaveText("60 Tage");
   await page.getByRole("button", { name: "Aktionen für Papierkorb" }).click();
   await page.getByRole("menuitem", { name: "Altersgrenze setzen" }).click();
-  await expect(page.getByRole("dialog", { name: "Altersgrenze für Papierkorb" })
-    .getByLabel("Alter in Tagen")).toHaveValue("60");
+  await expect(
+    page.getByRole("dialog", { name: "Altersgrenze für Papierkorb" }).getByLabel("Alter in Tagen")
+  ).toHaveValue("60");
 });
 
 test("manages accounts under the settings section", async ({ page }) => {
@@ -1472,7 +1633,12 @@ test("manages accounts under the settings section", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: "Kontotyp" })).toHaveCount(0);
   const accountTable = page.getByRole("table", { name: "Konten verwalten" });
   await expect(accountTable.getByRole("columnheader")).toHaveText([
-    "Name", "Typ", "Posteingang", "Postausgang", "Letzter Abruf", "Aktionen"
+    "Name",
+    "Typ",
+    "Posteingang",
+    "Postausgang",
+    "Letzter Abruf",
+    "Aktionen"
   ]);
   const privat = page.locator(".managed-account").filter({
     has: page.locator(".managed-account-name", { hasText: "Privat" })
@@ -1483,10 +1649,11 @@ test("manages accounts under the settings section", async ({ page }) => {
   await expect(privat.locator(".managed-account-fetch")).toContainText(/.* Uhr.*No such host is known\./);
 
   await page.getByRole("button", { name: 'Konto "Privat" testen' }).click();
-  await expect(privat.locator('.account-test-icon[data-status="ok"]'))
-    .toHaveAttribute("title", "POP3: erfolgreich");
-  await expect(privat.locator('.account-test-icon[data-status="failed"]'))
-    .toHaveAttribute("title", "SMTP: SMTP-Anmeldung fehlgeschlagen");
+  await expect(privat.locator('.account-test-icon[data-status="ok"]')).toHaveAttribute("title", "POP3: erfolgreich");
+  await expect(privat.locator('.account-test-icon[data-status="failed"]')).toHaveAttribute(
+    "title",
+    "SMTP: SMTP-Anmeldung fehlgeschlagen"
+  );
   await expect(privat.locator(".managed-account-fetch")).not.toContainText("No such host is known.");
   await expect(privat.locator(".managed-account-fetch")).toHaveText(/.* Uhr$/);
 
@@ -1500,8 +1667,9 @@ test("manages accounts under the settings section", async ({ page }) => {
   await expect(serverRetention).toHaveValue("3");
   await serverRetention.fill("6");
   await page.getByLabel("SMTP-Server").fill("smtp.arbeits.example");
-  const created = page.waitForRequest(request =>
-    request.method() === "POST" && request.url().endsWith("/api/accounts"));
+  const created = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/api/accounts")
+  );
   await page.getByRole("button", { name: "Konto speichern" }).click();
   expect((await created).postDataJSON()).toMatchObject({
     displayName: "Arbeit",
@@ -1524,8 +1692,9 @@ test("manages accounts under the settings section", async ({ page }) => {
   await expect(serverRetention).toHaveValue("6");
   await serverRetention.clear();
   await page.getByLabel("Anzeigename").fill("Arbeit 2");
-  const updated = page.waitForRequest(request =>
-    request.method() === "PUT" && request.url().endsWith("/api/accounts/3"));
+  const updated = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().endsWith("/api/accounts/3")
+  );
   await page.getByRole("button", { name: "Konto aktualisieren" }).click();
   expect((await updated).postDataJSON()).toMatchObject({ pop3PollIntervalMinutes: 30, pop3RetentionMonths: 0 });
   await expect(page.getByRole("button", { name: 'Konto "Arbeit 2" bearbeiten' })).toBeVisible();
@@ -1533,8 +1702,9 @@ test("manages accounts under the settings section", async ({ page }) => {
   await expect(pollInterval).toHaveValue("30");
 
   await page.getByRole("button", { name: 'Konto "Arbeit 2" löschen' }).click();
-  const deleted = page.waitForRequest(request =>
-    request.method() === "DELETE" && request.url().endsWith("/api/accounts/3"));
+  const deleted = page.waitForRequest(
+    (request) => request.method() === "DELETE" && request.url().endsWith("/api/accounts/3")
+  );
   await page.getByRole("button", { name: "Endgültig löschen" }).click();
   await deleted;
   await expect(page.getByRole("button", { name: 'Konto "Arbeit 2" bearbeiten' })).toHaveCount(0);
@@ -1548,8 +1718,9 @@ test("renames an imported account without changing its type", async ({ page }) =
   await expect(page.getByLabel("POP3-Server")).toHaveCount(0);
   await page.getByLabel("Anzeigename").fill("Thunderbird-Import");
 
-  const updated = page.waitForRequest(request =>
-    request.method() === "PUT" && request.url().endsWith("/api/accounts/2"));
+  const updated = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().endsWith("/api/accounts/2")
+  );
   await page.getByRole("button", { name: "Konto aktualisieren" }).click();
   expect((await updated).postDataJSON()).toMatchObject({
     accountType: "archive",
@@ -1572,9 +1743,14 @@ test("sorts folders alphabetically in management and rule targets", async ({ pag
   const sortedNames = ["Änderungen", "Ebay", "Gesendet", "Haus", "Inbox", "Papierkorb", "zArchiv"];
   const folderTable = page.getByRole("table", { name: "Ordner verwalten" });
   await expect(folderTable.locator(".managed-folder-name")).toHaveText(sortedNames);
-  await expect(page.locator(".folder-row .folder-name")).toHaveText(
-    ["Inbox", "Haus", "Ebay", "Gesendet", "zArchiv", "Änderungen"]
-  );
+  await expect(page.locator(".folder-row .folder-name")).toHaveText([
+    "Inbox",
+    "Haus",
+    "Ebay",
+    "Gesendet",
+    "zArchiv",
+    "Änderungen"
+  ]);
 
   await page.getByRole("button", { name: "Regeln", exact: true }).click();
   await expect(page.getByLabel("Zielordner").locator("option")).toHaveText(["Keinen Zielordner", ...sortedNames]);
@@ -1620,11 +1796,22 @@ test("creates, toggles, edits and removes folder rules", async ({ page }) => {
 
   const table = page.getByRole("table", { name: "Regeln verwalten" });
   await expect(table.getByRole("columnheader")).toHaveText([
-    "Name", "Status", "Bedingungen", "Zielordner", "Konto", "Als gelesen markieren", "Aktionen"
+    "Name",
+    "Status",
+    "Bedingungen",
+    "Zielordner",
+    "Konto",
+    "Als gelesen markieren",
+    "Aktionen"
   ]);
   const rule = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Chef-Mails" }) });
   await expect(rule.getByRole("cell")).toHaveText([
-    "Aktiv", "Absender Adresse oder Domain: chef@example.com", "Haus", "Privat", "Nein", "Aktionen"
+    "Aktiv",
+    "Absender Adresse oder Domain: chef@example.com",
+    "Haus",
+    "Privat",
+    "Nein",
+    "Aktionen"
   ]);
   await expect(page.getByRole("textbox", { name: "Regelname" })).toHaveValue("");
   await expect(rule.getByRole("checkbox")).toHaveCount(0);
@@ -1671,7 +1858,7 @@ test("creates, toggles, edits and removes folder rules", async ({ page }) => {
   await page.getByRole("button", { name: "Regel aktualisieren" }).click();
   await expect(rule).toContainText("team@example.com");
   let deleteRequests = 0;
-  page.on("request", request => {
+  page.on("request", (request) => {
     if (request.method() === "DELETE" && new URL(request.url()).pathname === "/api/rules/1") deleteRequests++;
   });
   await trigger.click();
@@ -1750,7 +1937,7 @@ test("persists the sidebar order and keeps counts beside the folder names", asyn
   await page.goto("/");
   const names = page.locator(".folder-row .folder-name");
   await expect(names).toHaveText(["Inbox", "Haus", "Ebay", "Gesendet"]);
-  const countGap = await folder(page, "Haus").evaluate(button => {
+  const countGap = await folder(page, "Haus").evaluate((button) => {
     const name = button.querySelector(".folder-name")!.getBoundingClientRect();
     const count = button.querySelector(".folder-count")!.getBoundingClientRect();
     return count.left - name.right;
@@ -1778,18 +1965,18 @@ test("wraps folder names at word boundaries and closes the gap to the message li
   await folder(page, "Inbox").click();
   await expect(page.getByRole("table", { name: "Nachrichten" })).toBeVisible();
 
-  const linesForLongWord = await longFolder.locator(".folder-name").evaluate(element => {
-    const text = Array.from(element.childNodes).find(node => node.nodeType === Node.TEXT_NODE)!;
+  const linesForLongWord = await longFolder.locator(".folder-name").evaluate((element) => {
+    const text = Array.from(element.childNodes).find((node) => node.nodeType === Node.TEXT_NODE)!;
     const longWord = document.createRange();
     longWord.setStart(text, "IT ".length);
     longWord.setEnd(text, text.textContent!.length);
-    return new Set(Array.from(longWord.getClientRects(), rect => rect.top)).size;
+    return new Set(Array.from(longWord.getClientRects(), (rect) => rect.top)).size;
   });
   expect(linesForLongWord).toBe(1);
   await expect(longFolder).toHaveAttribute("title", name);
   await expect(longFolder.locator(".folder-count")).toHaveCSS("color", "rgb(173, 184, 179)");
 
-  const gap = await page.getByRole("button", { name: "Inbox verschieben" }).evaluate(grip => {
+  const gap = await page.getByRole("button", { name: "Inbox verschieben" }).evaluate((grip) => {
     const list = document.querySelector(".list-card")!.getBoundingClientRect();
     return list.left - grip.getBoundingClientRect().right;
   });
@@ -1861,4 +2048,29 @@ test("sorts the message list by size in both directions and keeps the order on r
   await page.reload();
   await expect(header).toHaveAttribute("aria-sort", "descending");
   await expect(sizes).toHaveText(["2,4 kB", "800 B"]);
+});
+
+test("has no automatically detectable accessibility violations in main views", async ({ page }) => {
+  const checkAccessibility = async () => {
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(results.violations).toEqual([]);
+  };
+
+  await page.goto("/?folder=Haus");
+  await checkAccessibility();
+  await page.getByRole("button", { name: /Garten Plan/ }).click();
+  await expect(page.getByRole("heading", { name: "Garten Plan", exact: true })).toBeVisible();
+  await checkAccessibility();
+  await page.getByRole("button", { name: "Zur Nachrichtenliste", exact: true }).click();
+
+  await page.getByRole("button", { name: "Ordner", exact: true }).click();
+  await checkAccessibility();
+  await page.getByRole("button", { name: "Regeln", exact: true }).click();
+  await checkAccessibility();
+  await page.getByRole("button", { name: "Konten", exact: true }).click();
+  await checkAccessibility();
+
+  await page.getByRole("button", { name: "Neue E-Mail schreiben" }).click();
+  await expect(page.getByRole("heading", { name: "Neue E-Mail" })).toBeVisible();
+  await checkAccessibility();
 });

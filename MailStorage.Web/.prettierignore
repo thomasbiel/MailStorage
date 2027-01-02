@@ -1,0 +1,8 @@
+node_modules
+coverage
+test-results
+Licenses
+package-lock.json
+public
+src/emoji-data.ts
+THIRD-PARTY-NOTICES.md

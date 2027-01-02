@@ -144,13 +144,12 @@ export interface MailRuleInput {
   conditions: RuleCondition[];
 }
 
-async function requestJson(
-  url: string,
-  method: string,
-  body?: unknown,
-  signal?: AbortSignal
-): Promise<Response> {
-  const init: RequestInit = { method, signal };
+const REQUEST_TIMEOUT_MS = 30_000;
+
+async function requestJson(url: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const init: RequestInit = { method, signal: combinedSignal };
   if (body !== undefined) {
     init.headers = { "Content-Type": "application/json" };
     init.body = JSON.stringify(body);
@@ -174,7 +173,8 @@ async function changeFolder(method: string, id?: number, name?: string) {
   const response = await requestJson(
     id === undefined ? "/api/folders" : `/api/folders/${id}`,
     method,
-    name === undefined ? undefined : { name });
+    name === undefined ? undefined : { name }
+  );
 
   if (response.status === 409) {
     throw new Error("Einen Ordner mit diesem Namen gibt es bereits.");
@@ -290,7 +290,7 @@ export const archiveApi = {
     const response = await requestJson(`/api/rules/${id}/execute`, "POST", {});
     requireOk(response, "Die Regel konnte nicht ausgeführt werden.");
 
-    const result = await response.json() as { appliedCount: number };
+    const result = (await response.json()) as { appliedCount: number };
     return result.appliedCount;
   },
   async deleteRule(id: number) {
@@ -313,7 +313,7 @@ async function saveAccount(method: string, id: number | undefined, input: Archiv
 async function sendCompose(url: string, input: ComposeInput) {
   const response = await requestJson(url, "POST", input);
   if (!response.ok) {
-    const problem = await response.json().catch(() => undefined) as { detail?: string } | undefined;
+    const problem = (await response.json().catch(() => undefined)) as { detail?: string } | undefined;
     throw new Error(problem?.detail ?? "Die Mail konnte nicht gesendet werden.");
   }
 }

@@ -19,8 +19,11 @@ export function readDroppedMessages(event: DragEvent): number[] {
 
   try {
     const ids: unknown = JSON.parse(raw);
-    if (Array.isArray(ids) && ids.length <= MAX_PAGE_SIZE &&
-      ids.every(id => typeof id === "number" && Number.isSafeInteger(id) && id > 0)) {
+    if (
+      Array.isArray(ids) &&
+      ids.length <= MAX_PAGE_SIZE &&
+      ids.every((id) => typeof id === "number" && Number.isSafeInteger(id) && id > 0)
+    ) {
       return [...new Set<number>(ids)];
     }
   } catch {

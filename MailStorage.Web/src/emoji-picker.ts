@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from "lit";
+import { LitElement, html } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { EMOJI_CATEGORIES, searchEmojiEntries, type EmojiEntry } from "./emoji-data";
 
@@ -27,9 +27,7 @@ export class EmojiPicker extends LitElement {
     const height = this.picker.offsetHeight;
     const left = Math.max(margin, Math.min(bounds.left, window.innerWidth - width - margin));
     const below = bounds.bottom + 6;
-    const top = below + height <= window.innerHeight - margin
-      ? below
-      : Math.max(margin, bounds.top - height - 6);
+    const top = below + height <= window.innerHeight - margin ? below : Math.max(margin, bounds.top - height - 6);
     this.picker.style.left = `${left}px`;
     this.picker.style.top = `${top}px`;
     void this.updateComplete.then(() => this.searchInput?.focus({ preventScroll: true }));
@@ -40,35 +38,60 @@ export class EmojiPicker extends LitElement {
   }
 
   protected override render() {
-    const current = EMOJI_CATEGORIES.find(category => category.id === this.category) ?? EMOJI_CATEGORIES[0];
+    const current = EMOJI_CATEGORIES.find((category) => category.id === this.category) ?? EMOJI_CATEGORIES[0];
     const searching = this.query.trim().length > 0;
     const entries = searching ? searchEmojiEntries(this.query) : current.emojis;
     return html`
       <div class="emoji-picker" popover="auto" role="dialog" aria-label="Emoji auswählen">
-        <input class="emoji-search" type="search" placeholder="Emojis suchen" aria-label="Emojis suchen"
-          autocomplete="off" .value=${this.query} @input=${this.changeQuery}>
+        <input
+          class="emoji-search"
+          type="search"
+          placeholder="Emojis suchen"
+          aria-label="Emojis suchen"
+          autocomplete="off"
+          .value=${this.query}
+          @input=${this.changeQuery}
+        />
         <div class="emoji-categories" role="group" aria-label="Emoji-Kategorien">
-          ${EMOJI_CATEGORIES.map(category => html`
-            <button type="button" class="emoji-category" aria-label=${category.label}
-              aria-pressed=${category.id === current.id} title=${category.label}
-              @click=${() => this.chooseCategory(category.id)}>
-              ${category.icon}
-            </button>
-          `)}
+          ${EMOJI_CATEGORIES.map(
+            (category) => html`
+              <button
+                type="button"
+                class="emoji-category"
+                aria-label=${category.label}
+                aria-pressed=${category.id === current.id}
+                title=${category.label}
+                @click=${() => this.chooseCategory(category.id)}
+              >
+                ${category.icon}
+              </button>
+            `
+          )}
         </div>
-        ${entries.length > 0 ? html`
-          <div class="emoji-grid" role="group" aria-label=${searching ? "Suchergebnisse" : current.label}>
-            ${entries.map(entry => this.renderEmoji(entry))}
-          </div>
-        ` : html`<p class="emoji-empty">Keine Emojis gefunden.</p>`}
+        ${
+          entries.length > 0
+            ? html`
+                <div class="emoji-grid" role="group" aria-label=${searching ? "Suchergebnisse" : current.label}>
+                  ${entries.map((entry) => this.renderEmoji(entry))}
+                </div>
+              `
+            : html`<p class="emoji-empty">Keine Emojis gefunden.</p>`
+        }
       </div>
     `;
   }
 
   private renderEmoji(entry: EmojiEntry) {
     return html`
-      <button type="button" class="emoji-option" aria-label=${entry.name} title=${entry.name}
-        @click=${() => this.choose(entry.emoji)}>${entry.emoji}</button>
+      <button
+        type="button"
+        class="emoji-option"
+        aria-label=${entry.name}
+        title=${entry.name}
+        @click=${() => this.choose(entry.emoji)}
+      >
+        ${entry.emoji}
+      </button>
     `;
   }
 

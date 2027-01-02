@@ -3,7 +3,7 @@ import { EMOJI_CATEGORIES, searchEmojiEntries } from "./emoji-data";
 
 describe("emoji data", () => {
   it("provides unique non-empty categories with named emoji choices", () => {
-    const ids = EMOJI_CATEGORIES.map(category => category.id);
+    const ids = EMOJI_CATEGORIES.map((category) => category.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const category of EMOJI_CATEGORIES) {
       expect(category.label.length).toBeGreaterThan(0);
@@ -16,12 +16,15 @@ describe("emoji data", () => {
   });
 
   it("finds emojis by German and English names and keywords across categories", () => {
-    expect(searchEmojiEntries("Pizza").map(entry => entry.emoji)).toContain("🍕");
-    expect(searchEmojiEntries("herz").some(entry => entry.emoji === "❤️")).toBe(true);
-    expect(searchEmojiEntries("grussen").some(entry => entry.keywords.includes("grüßen") ||
-      entry.name.toLowerCase().includes("grüßen"))).toBe(true);
-    expect(searchEmojiEntries("facepalm").map(entry => entry.emoji)).toContain("🤦");
-    expect(searchEmojiEntries("shrug").map(entry => entry.emoji)).toContain("🤷");
+    expect(searchEmojiEntries("Pizza").map((entry) => entry.emoji)).toContain("🍕");
+    expect(searchEmojiEntries("herz").some((entry) => entry.emoji === "❤️")).toBe(true);
+    expect(
+      searchEmojiEntries("grussen").some(
+        (entry) => entry.keywords.includes("grüßen") || entry.name.toLowerCase().includes("grüßen")
+      )
+    ).toBe(true);
+    expect(searchEmojiEntries("facepalm").map((entry) => entry.emoji)).toContain("🤦");
+    expect(searchEmojiEntries("shrug").map((entry) => entry.emoji)).toContain("🤷");
     expect(searchEmojiEntries("   ")).toEqual([]);
   });
 });

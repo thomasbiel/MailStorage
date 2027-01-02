@@ -24,38 +24,59 @@ export class FolderList extends LitElement {
   }
 
   protected override render() {
-    const trash = this.folders.find(folder => folder.type === "trash");
+    const trash = this.folders.find((folder) => folder.type === "trash");
     return html`
       <nav aria-label="Ordner">
-        ${repeat(this.folders.filter(folder => folder.type !== "trash"), folder => folder.id,
-          folder => this.renderFolder(folder))}
-        ${trash ? html`
-          <div class="trash-folder">
-            <button class="folder-button ${this.dropTarget === trash ? "drop-target" : ""}"
-              aria-pressed=${!this.managing && this.selectedId === trash.id}
-              @click=${() => this.select(trash.id)}
-              @dragover=${(event: DragEvent) => this.highlightDrop(event, trash)}
-              @dragleave=${this.clearDropTarget}
-              @drop=${(event: DragEvent) => this.drop(event, trash)}>
-              <span class="folder-icon trash-icon" aria-hidden="true"></span>
-              ${this.renderLabel(trash)}
-            </button>
-          </div>
-        ` : nothing}
+        ${repeat(
+          this.folders.filter((folder) => folder.type !== "trash"),
+          (folder) => folder.id,
+          (folder) => this.renderFolder(folder)
+        )}
+        ${
+          trash
+            ? html`
+                <div class="trash-folder">
+                  <button
+                    class="folder-button ${this.dropTarget === trash ? "drop-target" : ""}"
+                    aria-pressed=${!this.managing && this.selectedId === trash.id}
+                    @click=${() => this.select(trash.id)}
+                    @dragover=${(event: DragEvent) => this.highlightDrop(event, trash)}
+                    @dragleave=${this.clearDropTarget}
+                    @drop=${(event: DragEvent) => this.drop(event, trash)}
+                  >
+                    <span class="folder-icon trash-icon" aria-hidden="true"></span>
+                    ${this.renderLabel(trash)}
+                  </button>
+                </div>
+              `
+            : nothing
+        }
         <div class="settings-nav">
           <p class="settings-label">Einstellungen</p>
-          <button class="folder-button" aria-pressed=${this.managing} title="Ordner verwalten"
-            @click=${() => this.dispatchEvent(new CustomEvent("folder-manage"))}>
+          <button
+            class="folder-button"
+            aria-pressed=${this.managing}
+            title="Ordner verwalten"
+            @click=${() => this.dispatchEvent(new CustomEvent("folder-manage"))}
+          >
             <span class="folder-icon" aria-hidden="true"></span>
             <span class="folder-name">Ordner</span>
           </button>
-          <button class="folder-button" aria-pressed=${this.managingRules} title="Regeln verwalten"
-            @click=${() => this.dispatchEvent(new CustomEvent("rule-manage"))}>
+          <button
+            class="folder-button"
+            aria-pressed=${this.managingRules}
+            title="Regeln verwalten"
+            @click=${() => this.dispatchEvent(new CustomEvent("rule-manage"))}
+          >
             <span class="settings-icon rules-icon" aria-hidden="true"></span>
             <span class="folder-name">Regeln</span>
           </button>
-          <button class="folder-button" aria-pressed=${this.managingAccounts} title="Konten verwalten"
-            @click=${() => this.dispatchEvent(new CustomEvent("account-manage"))}>
+          <button
+            class="folder-button"
+            aria-pressed=${this.managingAccounts}
+            title="Konten verwalten"
+            @click=${() => this.dispatchEvent(new CustomEvent("account-manage"))}
+          >
             <span class="settings-icon accounts-icon" aria-hidden="true"></span>
             <span class="folder-name">Konten</span>
           </button>
@@ -66,13 +87,16 @@ export class FolderList extends LitElement {
 
   private renderFolder(folder: ArchiveFolder) {
     const { id, name } = folder;
-    const placement = this.folderPlacement?.id === id
-      ? this.folderPlacement.after ? "folder-after" : "folder-before"
-      : "";
+    const placement =
+      this.folderPlacement?.id === id ? (this.folderPlacement.after ? "folder-after" : "folder-before") : "";
 
     return html`
-      <div class="folder-row ${placement}" @dragover=${(event: DragEvent) => this.highlightFolderOrder(event, id)}
-        @dragleave=${this.clearPlacementOnLeave} @drop=${(event: DragEvent) => this.placeFolder(event, id)}>
+      <div
+        class="folder-row ${placement}"
+        @dragover=${(event: DragEvent) => this.highlightFolderOrder(event, id)}
+        @dragleave=${this.clearPlacementOnLeave}
+        @drop=${(event: DragEvent) => this.placeFolder(event, id)}
+      >
         <button
           class="folder-button ${this.dropTarget === folder ? "drop-target" : ""}"
           aria-pressed=${!this.managing && this.selectedId === folder.id}
@@ -85,12 +109,17 @@ export class FolderList extends LitElement {
           <span class="folder-icon" aria-hidden="true"></span>
           ${this.renderLabel(folder, name)}
         </button>
-        <button class="folder-grip" aria-label=${`${folder.name} verschieben`}
-          title="Ziehen oder Pfeiltasten verwenden" aria-keyshortcuts="ArrowUp ArrowDown"
-          ?disabled=${this.savingOrder} draggable=${String(!this.savingOrder)}
+        <button
+          class="folder-grip"
+          aria-label=${`${folder.name} verschieben`}
+          title="Ziehen oder Pfeiltasten verwenden"
+          aria-keyshortcuts="ArrowUp ArrowDown"
+          ?disabled=${this.savingOrder}
+          draggable=${String(!this.savingOrder)}
           @dragstart=${(event: DragEvent) => this.startFolderDrag(event, id)}
           @dragend=${this.clearFolderDrag}
-          @keydown=${(event: KeyboardEvent) => this.moveWithKeyboard(event, id)}>
+          @keydown=${(event: KeyboardEvent) => this.moveWithKeyboard(event, id)}
+        >
           <span aria-hidden="true"></span>
         </button>
       </div>
@@ -172,7 +201,7 @@ export class FolderList extends LitElement {
   }
 
   private orderedIds() {
-    return this.folders.filter(folder => folder.type !== "trash").map(folder => folder.id);
+    return this.folders.filter((folder) => folder.type !== "trash").map((folder) => folder.id);
   }
 
   private requestOrder(source: number, target: number, after: boolean) {

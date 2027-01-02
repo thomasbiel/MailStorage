@@ -4,10 +4,7 @@ export type SortDirection = "asc" | "desc";
 export type FolderType = "custom" | "inbox" | "sent" | "trash";
 export type SystemFolderType = Exclude<FolderType, "custom">;
 
-export type FolderSelection =
-  | { id: number }
-  | { systemType: SystemFolderType }
-  | { legacyName: string };
+export type FolderSelection = { id: number } | { systemType: SystemFolderType } | { legacyName: string };
 
 export const INBOX_SELECTION: FolderSelection = { systemType: "inbox" };
 
@@ -29,7 +26,10 @@ export function readArchiveState(parameters: URLSearchParams): ArchiveState {
   return {
     folder: readFolderSelection(parameters),
     search: (parameters.get("search") ?? "").slice(0, MAX_SEARCH_LENGTH),
-    sort: sort === "subject" || sort === "sender" || sort === "sizeBytes" || sort === "hasAttachments" ? sort : "receivedAt",
+    sort:
+      sort === "subject" || sort === "sender" || sort === "sizeBytes" || sort === "hasAttachments"
+        ? sort
+        : "receivedAt",
     direction: direction === "asc" ? "asc" : "desc",
     offset: Number.isSafeInteger(offset) && offset > 0 && offset <= 2_147_483_647 ? offset : 0
   };
@@ -57,9 +57,14 @@ export function writeArchiveState(state: ArchiveState): URLSearchParams {
 }
 
 export function changeSort(state: ArchiveState, column: SortColumn): ArchiveState {
-  const direction = state.sort === column
-    ? state.direction === "asc" ? "desc" : "asc"
-    : column === "receivedAt" || column === "hasAttachments" ? "desc" : "asc";
+  const direction =
+    state.sort === column
+      ? state.direction === "asc"
+        ? "desc"
+        : "asc"
+      : column === "receivedAt" || column === "hasAttachments"
+        ? "desc"
+        : "asc";
 
   return { ...state, sort: column, direction, offset: 0 };
 }

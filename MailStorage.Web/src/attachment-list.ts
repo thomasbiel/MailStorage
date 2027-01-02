@@ -8,7 +8,11 @@ import { PopoverMenuController } from "./popover-menu";
 const fileTypes = [
   { type: "pdf", label: "PDF", extensions: ["pdf"] },
   { type: "archive", label: "ZIP", extensions: ["zip", "7z", "rar", "tar", "gz", "bz2", "xz"] },
-  { type: "image", label: "IMG", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg", "heic", "tif", "tiff", "bmp"] },
+  {
+    type: "image",
+    label: "IMG",
+    extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg", "heic", "tif", "tiff", "bmp"]
+  },
   { type: "text", label: "TXT", extensions: ["txt", "md", "log"] },
   { type: "document", label: "DOC", extensions: ["doc", "docx", "odt", "rtf"] },
   { type: "table", label: "XLS", extensions: ["xls", "xlsx", "ods", "csv", "tsv"] },
@@ -21,19 +25,36 @@ const fileTypes = [
 function renderFileIcon(name: string, fileTypeIconsAvailable: boolean) {
   const dot = name.lastIndexOf(".");
   const extension = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
-  const icon = fileTypes.find(fileType => fileType.extensions.includes(extension));
-  const label = /^[a-z0-9]{1,3}$/.test(extension) ? extension.toUpperCase() : icon?.label ?? "???";
-  const systemIcon = fileTypeIconsAvailable && /^[a-z0-9_+-]{1,32}$/.test(extension)
-    ? `/api/file-type-icons/${encodeURIComponent(extension)}`
-    : undefined;
+  const icon = fileTypes.find((fileType) => fileType.extensions.includes(extension));
+  const label = /^[a-z0-9]{1,3}$/.test(extension) ? extension.toUpperCase() : (icon?.label ?? "???");
+  const systemIcon =
+    fileTypeIconsAvailable && /^[a-z0-9_+-]{1,32}$/.test(extension)
+      ? `/api/file-type-icons/${encodeURIComponent(extension)}`
+      : undefined;
 
   return html`
     <span class="attachment-icon" data-type=${icon?.type ?? "file"} aria-hidden="true">
       <span class="attachment-icon-fallback">${label}</span>
-      ${systemIcon ? keyed(systemIcon, html`
-        <img class="attachment-system-icon" src=${systemIcon} alt="" width="16" height="16" hidden
-          @load=${(event: Event) => { (event.currentTarget as HTMLImageElement).hidden = false; }}>
-      `) : nothing}
+      ${
+        systemIcon
+          ? keyed(
+              systemIcon,
+              html`
+                <img
+                  class="attachment-system-icon"
+                  src=${systemIcon}
+                  alt=""
+                  width="16"
+                  height="16"
+                  hidden
+                  @load=${(event: Event) => {
+                    (event.currentTarget as HTMLImageElement).hidden = false;
+                  }}
+                />
+              `
+            )
+          : nothing
+      }
     </span>
   `;
 }
@@ -48,7 +69,9 @@ export class AttachmentList extends LitElement {
   private readonly menuController = new PopoverMenuController(
     () => this.menu,
     () => this.querySelector<HTMLElement>(".attachment-trigger"),
-    open => { this.open = open; }
+    (open) => {
+      this.open = open;
+    }
   );
 
   protected override createRenderRoot() {
@@ -63,24 +86,53 @@ export class AttachmentList extends LitElement {
   protected override render() {
     const messageUrl = `/api/messages/${this.messageId}`;
     return html`
-      <button type="button" class="secondary-button detail-action attachment-trigger"
-        title="Anhänge" aria-label="Anhänge" aria-haspopup="menu" aria-expanded=${this.open}
-        aria-controls="attachment-menu" popovertarget="attachment-menu">
+      <button
+        type="button"
+        class="secondary-button detail-action attachment-trigger"
+        title="Anhänge"
+        aria-label="Anhänge"
+        aria-haspopup="menu"
+        aria-expanded=${this.open}
+        aria-controls="attachment-menu"
+        popovertarget="attachment-menu"
+      >
         ${attachmentIcon} Anhänge
       </button>
-      <div class="attachment-menu" id="attachment-menu" popover="auto" role="menu" aria-label="Anhänge"
-        @toggle=${this.menuController.handleToggle} @keydown=${this.menuController.handleKey}>
-        ${this.attachments.map(file => html`
-          <a role="menuitem" tabindex="-1" class="attachment-menu-item"
-            href=${`${messageUrl}/attachments/${file.id}`} target="_blank" rel="noopener noreferrer"
-            title=${file.name} @click=${this.menuController.close}>
-            ${renderFileIcon(file.name, this.fileTypeIconsAvailable)}
-            <span class="attachment-name">${file.name}</span>
-          </a>
-        `)}
-        <hr class="attachment-menu-separator">
-        <a role="menuitem" tabindex="-1" class="attachment-menu-all"
-          href=${`${messageUrl}/attachments.zip`} @click=${this.menuController.close}>Alle als ZIP speichern</a>
+      <div
+        class="attachment-menu"
+        id="attachment-menu"
+        popover="auto"
+        role="menu"
+        aria-label="Anhänge"
+        @toggle=${this.menuController.handleToggle}
+        @keydown=${this.menuController.handleKey}
+      >
+        ${this.attachments.map(
+          (file) => html`
+            <a
+              role="menuitem"
+              tabindex="-1"
+              class="attachment-menu-item"
+              href=${`${messageUrl}/attachments/${file.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title=${file.name}
+              @click=${this.menuController.close}
+            >
+              ${renderFileIcon(file.name, this.fileTypeIconsAvailable)}
+              <span class="attachment-name">${file.name}</span>
+            </a>
+          `
+        )}
+        <hr class="attachment-menu-separator" />
+        <a
+          role="menuitem"
+          tabindex="-1"
+          class="attachment-menu-all"
+          href=${`${messageUrl}/attachments.zip`}
+          @click=${this.menuController.close}
+          >Alle als ZIP speichern</a
+        >
       </div>
     `;
   }

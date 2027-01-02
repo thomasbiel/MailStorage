@@ -4,12 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { archiveApi, type ArchiveFolder } from "./archive-api";
 import { handleContextMenuKey, showContextMenu } from "./context-menu";
 import { errorMessage } from "./error-message";
-import {
-  describeRetentionDays,
-  formatRetentionDays,
-  MAX_RETENTION_DAYS,
-  parseRetentionDays
-} from "./folder-retention";
+import { describeRetentionDays, formatRetentionDays, MAX_RETENTION_DAYS, parseRetentionDays } from "./folder-retention";
 import { sortByName } from "./name-order";
 
 export interface FolderChange {
@@ -37,12 +32,12 @@ export class FolderManager extends LitElement {
   }
 
   protected override render() {
-    const selected = this.folders.find(folder => folder.id === this.selection?.id);
+    const selected = this.folders.find((folder) => folder.id === this.selection?.id);
     const sortedFolders = sortByName(this.folders);
     return html`
       <form class="folder-editor" @submit=${this.create}>
         <label for="new-folder">Neuer Ordner</label>
-        <input id="new-folder" name="name" required maxlength="255" ?disabled=${this.saving}>
+        <input id="new-folder" name="name" required maxlength="255" ?disabled=${this.saving} />
         <button type="submit" class="secondary-button" ?disabled=${this.saving}>Anlegen</button>
       </form>
       ${this.error ? html`<p class="folder-manager-error" role="alert">${this.error}</p>` : nothing}
@@ -57,13 +52,23 @@ export class FolderManager extends LitElement {
             </tr>
           </thead>
           <tbody>
-            ${repeat(sortedFolders, folder => folder.id, (folder, index) => this.renderFolder(folder, index))}
+            ${repeat(
+              sortedFolders,
+              (folder) => folder.id,
+              (folder, index) => this.renderFolder(folder, index)
+            )}
           </tbody>
         </table>
       </div>
-      <div class="folder-menu" id="folder-menu" popover="auto" role="menu"
+      <div
+        class="folder-menu"
+        id="folder-menu"
+        popover="auto"
+        role="menu"
         aria-label=${selected ? `Aktionen für ${selected.name}` : "Ordneraktionen"}
-        @toggle=${this.onMenuToggle} @keydown=${this.onMenuKey}>
+        @toggle=${this.onMenuToggle}
+        @keydown=${this.onMenuKey}
+      >
         ${selected ? this.renderMenuActions(selected) : nothing}
       </div>
       <dialog class="retention-dialog" aria-labelledby="retention-dialog-title" @close=${this.onDialogClose}>
@@ -76,15 +81,33 @@ export class FolderManager extends LitElement {
     const id = folder.id;
     if (this.editing === id) {
       return html`
-        <tr class="managed-folder" ?data-striped=${index % 2 === 1}
-        ?data-active=${this.selection?.id === id || this.confirming === id || this.dissolving === id}>
+        <tr
+          class="managed-folder"
+          ?data-striped=${index % 2 === 1}
+          ?data-active=${this.selection?.id === id || this.confirming === id || this.dissolving === id}
+        >
           <td colspan="4">
             <form class="folder-form-controls" @submit=${(event: SubmitEvent) => this.rename(event, id)}>
               <label class="sr-only" for="edit-folder">Name für ${folder.name}</label>
-              <input id="edit-folder" name="name" required maxlength="255" .value=${folder.name} ?disabled=${this.saving}>
+              <input
+                id="edit-folder"
+                name="name"
+                required
+                maxlength="255"
+                .value=${folder.name}
+                ?disabled=${this.saving}
+              />
               <button type="submit" class="secondary-button" ?disabled=${this.saving}>Speichern</button>
-              <button type="button" class="secondary-button" ?disabled=${this.saving}
-                @click=${() => { this.editing = undefined; }}>Abbrechen</button>
+              <button
+                type="button"
+                class="secondary-button"
+                ?disabled=${this.saving}
+                @click=${() => {
+                  this.editing = undefined;
+                }}
+              >
+                Abbrechen
+              </button>
             </form>
           </td>
         </tr>
@@ -92,40 +115,74 @@ export class FolderManager extends LitElement {
     }
 
     return html`
-      <tr class="managed-folder" ?data-striped=${index % 2 === 1}
-        ?data-active=${this.selection?.id === id || this.confirming === id || this.dissolving === id}>
+      <tr
+        class="managed-folder"
+        ?data-striped=${index % 2 === 1}
+        ?data-active=${this.selection?.id === id || this.confirming === id || this.dissolving === id}
+      >
         <td class="managed-folder-name-cell">
           <span class="managed-folder-name">${folder.name}</span>
         </td>
         <td class="managed-folder-count">${folder.count.toLocaleString("de-DE")} Mails</td>
         <td class="managed-folder-retention">${describeRetentionDays(folder.retentionDays)}</td>
         <td class="managed-folder-actions">
-          <button type="button" class="secondary-button folder-menu-trigger" popovertarget="folder-menu"
-            aria-label=${`Aktionen für ${folder.name}`} aria-haspopup="menu" aria-controls="folder-menu"
-            aria-expanded=${this.selection?.id === folder.id} ?disabled=${this.saving}
-            @click=${(event: MouseEvent) => this.toggleMenu(event, folder.id)}>Aktionen</button>
+          <button
+            type="button"
+            class="secondary-button folder-menu-trigger"
+            popovertarget="folder-menu"
+            aria-label=${`Aktionen für ${folder.name}`}
+            aria-haspopup="menu"
+            aria-controls="folder-menu"
+            aria-expanded=${this.selection?.id === folder.id}
+            ?disabled=${this.saving}
+            @click=${(event: MouseEvent) => this.toggleMenu(event, folder.id)}
+          >
+            Aktionen
+          </button>
         </td>
       </tr>
-      ${this.dissolving === id ? html`
-        <tr class="managed-folder-detail">
-          <td colspan="4">${this.renderDissolveForm(folder, id)}</td>
-        </tr>
-      ` : nothing}
-      ${this.confirming === id ? html`
-        <tr class="managed-folder-detail">
-          <td colspan="4">
-            <div class="folder-removal">
-              <span>Ordner „${folder.name}“ entfernen und seine Mails in die Inbox verschieben?</span>
-              <div class="folder-form-controls">
-                <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
-                  @click=${() => this.removeFolder(id)}>Ordner entfernen</button>
-                <button type="button" class="secondary-button" ?disabled=${this.saving}
-                  @click=${() => { this.confirming = undefined; }}>Abbrechen</button>
-              </div>
-            </div>
-          </td>
-        </tr>
-      ` : nothing}
+      ${
+        this.dissolving === id
+          ? html`
+              <tr class="managed-folder-detail">
+                <td colspan="4">${this.renderDissolveForm(folder, id)}</td>
+              </tr>
+            `
+          : nothing
+      }
+      ${
+        this.confirming === id
+          ? html`
+              <tr class="managed-folder-detail">
+                <td colspan="4">
+                  <div class="folder-removal">
+                    <span>Ordner „${folder.name}“ entfernen und seine Mails in die Inbox verschieben?</span>
+                    <div class="folder-form-controls">
+                      <button
+                        type="button"
+                        class="secondary-button delete-button"
+                        ?disabled=${this.saving}
+                        @click=${() => this.removeFolder(id)}
+                      >
+                        Ordner entfernen
+                      </button>
+                      <button
+                        type="button"
+                        class="secondary-button"
+                        ?disabled=${this.saving}
+                        @click=${() => {
+                          this.confirming = undefined;
+                        }}
+                      >
+                        Abbrechen
+                      </button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            `
+          : nothing
+      }
     `;
   }
 
@@ -134,12 +191,27 @@ export class FolderManager extends LitElement {
       <button type="button" role="menuitem" tabindex="-1" @click=${() => this.openRetentionDialog(folder)}>
         Altersgrenze setzen
       </button>
-      ${folder.type !== "custom" ? nothing : html`
-        <button type="button" role="menuitem" tabindex="-1" @click=${() => this.beginRename(folder.id)}>Umbenennen</button>
-        <button type="button" role="menuitem" tabindex="-1" @click=${() => this.beginDissolve(folder.id)}>Auflösen</button>
-        <button type="button" role="menuitem" tabindex="-1" class="folder-menu-delete"
-          @click=${() => this.confirmRemoval(folder.id)}>Entfernen</button>
-      `}
+      ${
+        folder.type !== "custom"
+          ? nothing
+          : html`
+              <button type="button" role="menuitem" tabindex="-1" @click=${() => this.beginRename(folder.id)}>
+                Umbenennen
+              </button>
+              <button type="button" role="menuitem" tabindex="-1" @click=${() => this.beginDissolve(folder.id)}>
+                Auflösen
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                tabindex="-1"
+                class="folder-menu-delete"
+                @click=${() => this.confirmRemoval(folder.id)}
+              >
+                Entfernen
+              </button>
+            `
+      }
     `;
   }
 
@@ -149,24 +221,53 @@ export class FolderManager extends LitElement {
       <form class="retention-dialog-form" @submit=${this.submitRetention}>
         <label for="retention-value">
           Alter in Tagen
-          <input id="retention-value" name="retention" type="text" inputmode="numeric" pattern="[0-9]*"
-            maxlength="5" autocomplete="off" placeholder="Unbegrenzt" ?disabled=${this.saving}
-            .value=${this.retentionValue} @input=${this.changeRetentionValue}>
+          <input
+            id="retention-value"
+            name="retention"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="5"
+            autocomplete="off"
+            placeholder="Unbegrenzt"
+            ?disabled=${this.saving}
+            .value=${this.retentionValue}
+            @input=${this.changeRetentionValue}
+          />
         </label>
         <p class="retention-hint">Leer lassen für keine Altersgrenze. Maximal ${MAX_RETENTION_DAYS} Tage.</p>
         <div class="retention-quick" role="group" aria-label="Schnellwahl">
-          <button type="button" class="secondary-button" ?disabled=${this.saving}
-            @click=${() => this.chooseRetention(30)}>30 Tage</button>
-          <button type="button" class="secondary-button" ?disabled=${this.saving}
-            @click=${() => this.chooseRetention(90)}>90 Tage</button>
-          <button type="button" class="secondary-button" ?disabled=${this.saving}
-            @click=${() => this.chooseRetention(365)}>1 Jahr</button>
+          <button
+            type="button"
+            class="secondary-button"
+            ?disabled=${this.saving}
+            @click=${() => this.chooseRetention(30)}
+          >
+            30 Tage
+          </button>
+          <button
+            type="button"
+            class="secondary-button"
+            ?disabled=${this.saving}
+            @click=${() => this.chooseRetention(90)}
+          >
+            90 Tage
+          </button>
+          <button
+            type="button"
+            class="secondary-button"
+            ?disabled=${this.saving}
+            @click=${() => this.chooseRetention(365)}
+          >
+            1 Jahr
+          </button>
         </div>
         ${this.retentionError ? html`<p class="folder-manager-error" role="alert">${this.retentionError}</p>` : nothing}
         <div class="folder-form-controls">
           <button type="submit" class="secondary-button" ?disabled=${this.saving}>Übernehmen</button>
-          <button type="button" class="secondary-button" ?disabled=${this.saving}
-            @click=${this.closeRetentionDialog}>Abbrechen</button>
+          <button type="button" class="secondary-button" ?disabled=${this.saving} @click=${this.closeRetentionDialog}>
+            Abbrechen
+          </button>
         </div>
       </form>
     `;
@@ -180,14 +281,26 @@ export class FolderManager extends LitElement {
           <label for="dissolve-target">Ziel</label>
           <select id="dissolve-target" name="target" required ?disabled=${this.saving}>
             <option value="" selected disabled hidden>Ziel wählen</option>
-            ${this.folders.filter(other => other.id !== id).map(other => html`
-              ${other.type === "trash" ? html`<hr>` : nothing}
-              <option value=${String(other.id)}>${other.name}</option>
-            `)}
+            ${this.folders
+              .filter((other) => other.id !== id)
+              .map(
+                (other) => html`
+                  ${other.type === "trash" ? html`<hr />` : nothing}
+                  <option value=${String(other.id)}>${other.name}</option>
+                `
+              )}
           </select>
           <button type="submit" class="secondary-button" ?disabled=${this.saving}>Ordner auflösen</button>
-          <button type="button" class="secondary-button" ?disabled=${this.saving}
-            @click=${() => { this.dissolving = undefined; }}>Abbrechen</button>
+          <button
+            type="button"
+            class="secondary-button"
+            ?disabled=${this.saving}
+            @click=${() => {
+              this.dissolving = undefined;
+            }}
+          >
+            Abbrechen
+          </button>
         </div>
       </form>
     `;
@@ -337,7 +450,7 @@ export class FolderManager extends LitElement {
   private dissolveFolder(event: SubmitEvent, id: number) {
     event.preventDefault();
     const value = new FormData(event.currentTarget as HTMLFormElement).get("target");
-    const target = this.folders.find(other => other.id !== id && String(other.id) === value);
+    const target = this.folders.find((other) => other.id !== id && String(other.id) === value);
     if (target) {
       const targetId = target.id;
       void this.save(() => archiveApi.dissolveFolder(id, targetId), { removedId: id, targetId });

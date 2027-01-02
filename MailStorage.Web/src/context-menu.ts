@@ -22,11 +22,7 @@ export function showContextMenu(
   menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
 }
 
-export function dismissOnOutsideClick(
-  menu: HTMLElement,
-  trigger: HTMLElement | null,
-  close: () => void
-): () => void {
+export function dismissOnOutsideClick(menu: HTMLElement, trigger: HTMLElement | null, close: () => void): () => void {
   const onPointerDown = (event: PointerEvent) => {
     const target = event.target;
     if (target instanceof Node && (menu.contains(target) || trigger?.contains(target))) {
@@ -55,7 +51,7 @@ export function handleContextMenuKey(event: KeyboardEvent, close: () => void) {
   event.preventDefault();
   const menu = event.currentTarget as HTMLElement;
   const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)'));
-  const index = items.findIndex(item => item === document.activeElement);
+  const index = items.findIndex((item) => item === document.activeElement);
   const step = event.key === "ArrowDown" ? 1 : -1;
   items[(index + step + items.length) % items.length]?.focus();
 }

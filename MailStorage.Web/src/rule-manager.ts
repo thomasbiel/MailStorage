@@ -2,8 +2,13 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
-  archiveApi, type ArchiveAccount, type ArchiveFolder, type MailRule, type MessageRuleSource,
-  type RuleCondition, type RuleField
+  archiveApi,
+  type ArchiveAccount,
+  type ArchiveFolder,
+  type MailRule,
+  type MessageRuleSource,
+  type RuleCondition,
+  type RuleField
 } from "./archive-api";
 import { handleContextMenuKey, showContextMenu } from "./context-menu";
 import { errorMessage } from "./error-message";
@@ -69,15 +74,20 @@ export class RuleManager extends LitElement {
   }
 
   protected override render() {
-    const selected = this.rules.find(rule => rule.id === this.selection?.id);
+    const selected = this.rules.find((rule) => rule.id === this.selection?.id);
 
     return html`
-      ${this.renderForm()}
-      ${this.error ? html`<p class="rule-manager-error" role="alert">${this.error}</p>` : nothing}
+      ${this.renderForm()} ${this.error ? html`<p class="rule-manager-error" role="alert">${this.error}</p>` : nothing}
       ${this.renderRules()}
-      <div class="rule-menu" id="rule-menu" popover="auto" role="menu"
+      <div
+        class="rule-menu"
+        id="rule-menu"
+        popover="auto"
+        role="menu"
         aria-label=${selected ? `Aktionen für ${selected.name}` : "Regelaktionen"}
-        @toggle=${this.onMenuToggle} @keydown=${this.onMenuKey}>
+        @toggle=${this.onMenuToggle}
+        @keydown=${this.onMenuKey}
+      >
         ${selected ? this.renderMenuActions(selected) : nothing}
       </div>
     `;
@@ -91,39 +101,59 @@ export class RuleManager extends LitElement {
         <div class="rule-form-grid">
           <label for="rule-name">
             Regelname
-            <input id="rule-name" required maxlength="255" ?disabled=${this.saving}
-              .value=${draft.name} @input=${this.changeName}>
+            <input
+              id="rule-name"
+              required
+              maxlength="255"
+              ?disabled=${this.saving}
+              .value=${draft.name}
+              @input=${this.changeName}
+            />
           </label>
           <label for="rule-target-folder">
             Zielordner
-            <select id="rule-target-folder" ?disabled=${this.saving}
+            <select
+              id="rule-target-folder"
+              ?disabled=${this.saving}
               .value=${String(draft.targetFolderId ?? "")}
-              @change=${this.changeTargetFolder}>
+              @change=${this.changeTargetFolder}
+            >
               <option value="">Keinen Zielordner</option>
-              ${targetFolders.map(folder => html`<option value=${folder.id}>${folder.name}</option>`)}
+              ${targetFolders.map((folder) => html`<option value=${folder.id}>${folder.name}</option>`)}
             </select>
           </label>
           <label for="rule-account">
             Konto
-            <select id="rule-account" ?disabled=${this.saving}
+            <select
+              id="rule-account"
+              ?disabled=${this.saving}
               .value=${draft.accountId === null ? "" : String(draft.accountId)}
-              @change=${this.changeAccount}>
+              @change=${this.changeAccount}
+            >
               <option value="">Alle Konten</option>
-              ${this.accounts.map(account => html`
-                <option value=${account.id}>${account.displayName}</option>
-              `)}
+              ${this.accounts.map((account) => html` <option value=${account.id}>${account.displayName}</option> `)}
             </select>
           </label>
         </div>
         <div class="rule-options">
           <label for="rule-enabled">
-            <input id="rule-enabled" type="checkbox" .checked=${draft.isEnabled}
-              ?disabled=${this.saving} @change=${this.changeEnabled}>
+            <input
+              id="rule-enabled"
+              type="checkbox"
+              .checked=${draft.isEnabled}
+              ?disabled=${this.saving}
+              @change=${this.changeEnabled}
+            />
             Aktiv
           </label>
           <label for="rule-mark-as-read">
-            <input id="rule-mark-as-read" type="checkbox" .checked=${draft.markAsRead}
-              ?disabled=${this.saving} @change=${this.changeMarkAsRead}>
+            <input
+              id="rule-mark-as-read"
+              type="checkbox"
+              .checked=${draft.markAsRead}
+              ?disabled=${this.saving}
+              @change=${this.changeMarkAsRead}
+            />
             Als gelesen markieren
           </label>
         </div>
@@ -132,17 +162,26 @@ export class RuleManager extends LitElement {
           ${draft.conditions.map((condition, index) => this.renderCondition(condition, index))}
         </div>
         <div class="rule-form-actions">
-          <button type="button" class="secondary-button"
+          <button
+            type="button"
+            class="secondary-button"
             ?disabled=${this.saving || draft.conditions.length >= MAX_RULE_CONDITIONS}
-            @click=${this.addCondition}>Bedingung hinzufügen</button>
-          <button type="submit" class="secondary-button"
-            ?disabled=${this.saving || draft.conditions.length === 0}>
+            @click=${this.addCondition}
+          >
+            Bedingung hinzufügen
+          </button>
+          <button type="submit" class="secondary-button" ?disabled=${this.saving || draft.conditions.length === 0}>
             ${draft.id === undefined ? "Regel speichern" : "Regel aktualisieren"}
           </button>
-          ${draft.id === undefined && this.sourceMessageId === undefined ? nothing : html`
-            <button type="button" class="secondary-button" ?disabled=${this.saving}
-              @click=${this.resetDraft}>Abbrechen</button>
-          `}
+          ${
+            draft.id === undefined && this.sourceMessageId === undefined
+              ? nothing
+              : html`
+                  <button type="button" class="secondary-button" ?disabled=${this.saving} @click=${this.resetDraft}>
+                    Abbrechen
+                  </button>
+                `
+          }
         </div>
       </form>
     `;
@@ -157,28 +196,44 @@ export class RuleManager extends LitElement {
     const hasBody = Boolean(this.source.body.trim());
     return html`
       <div class="rule-source">
-        ${suggestions.length ? html`
-          <label for="rule-source-value">
-            Aus der Mail übernehmen
-            <select id="rule-source-value" ?disabled=${this.saving} @change=${this.addSourceSuggestion}>
-              <option value="">Vorschlag wählen</option>
-              ${suggestions.map((condition, index) => html`
-                <option value=${index}>${RULE_FIELD_LABELS[condition.field]} · ${condition.value}</option>
-              `)}
-            </select>
-          </label>
-        ` : nothing}
-        ${hasBody ? html`
-          <details>
-            <summary>Text aus der Mail übernehmen</summary>
-            <label for="rule-source-body">
-              Mailtext
-              <textarea id="rule-source-body" .value=${this.source.body} rows="6" readonly></textarea>
-            </label>
-            <button type="button" class="secondary-button" ?disabled=${this.saving}
-              @click=${this.addBodySelection}>Markierten Text übernehmen</button>
-          </details>
-        ` : nothing}
+        ${
+          suggestions.length
+            ? html`
+                <label for="rule-source-value">
+                  Aus der Mail übernehmen
+                  <select id="rule-source-value" ?disabled=${this.saving} @change=${this.addSourceSuggestion}>
+                    <option value="">Vorschlag wählen</option>
+                    ${suggestions.map(
+                      (condition, index) => html`
+                        <option value=${index}>${RULE_FIELD_LABELS[condition.field]} · ${condition.value}</option>
+                      `
+                    )}
+                  </select>
+                </label>
+              `
+            : nothing
+        }
+        ${
+          hasBody
+            ? html`
+                <details>
+                  <summary>Text aus der Mail übernehmen</summary>
+                  <label for="rule-source-body">
+                    Mailtext
+                    <textarea id="rule-source-body" .value=${this.source.body} rows="6" readonly></textarea>
+                  </label>
+                  <button
+                    type="button"
+                    class="secondary-button"
+                    ?disabled=${this.saving}
+                    @click=${this.addBodySelection}
+                  >
+                    Markierten Text übernehmen
+                  </button>
+                </details>
+              `
+            : nothing
+        }
         ${suggestions.length || hasBody ? nothing : html`<p>Diese Mail enthält keine Vorschläge.</p>`}
       </div>
     `;
@@ -219,18 +274,24 @@ export class RuleManager extends LitElement {
 
   private addSuggestedCondition(condition: RuleCondition) {
     const current = this.draft.conditions;
-    if (current.some(item => item.field === condition.field &&
-      item.operator === condition.operator && item.value === condition.value)) return;
+    if (
+      current.some(
+        (item) =>
+          item.field === condition.field && item.operator === condition.operator && item.value === condition.value
+      )
+    )
+      return;
 
-    const emptyIndex = current.findIndex(item => !item.value.trim());
+    const emptyIndex = current.findIndex((item) => !item.value.trim());
     if (emptyIndex < 0 && current.length >= MAX_RULE_CONDITIONS) {
       this.error = `Eine Regel kann bis zu ${MAX_RULE_CONDITIONS} Bedingungen enthalten.`;
       return;
     }
 
-    const conditions = emptyIndex < 0
-      ? [...current, condition]
-      : current.map((item, index) => index === emptyIndex ? condition : item);
+    const conditions =
+      emptyIndex < 0
+        ? [...current, condition]
+        : current.map((item, index) => (index === emptyIndex ? condition : item));
     this.error = "";
     this.draft = { ...this.draft, conditions };
   }
@@ -241,37 +302,71 @@ export class RuleManager extends LitElement {
       <div class="rule-condition-row">
         <label>
           <span class="sr-only">Feld für Bedingung ${number}</span>
-          <select aria-label=${`Feld für Bedingung ${number}`} ?disabled=${this.saving}
-            .value=${condition.field} @change=${(event: Event) => this.changeField(index, event)}>
-            ${(Object.keys(RULE_FIELD_LABELS) as RuleField[]).map(field => html`
-              <option value=${field}>${RULE_FIELD_LABELS[field]}</option>
-            `)}
+          <select
+            aria-label=${`Feld für Bedingung ${number}`}
+            ?disabled=${this.saving}
+            .value=${condition.field}
+            @change=${(event: Event) => this.changeField(index, event)}
+          >
+            ${(Object.keys(RULE_FIELD_LABELS) as RuleField[]).map(
+              (field) => html` <option value=${field}>${RULE_FIELD_LABELS[field]}</option> `
+            )}
           </select>
         </label>
         <label>
           <span class="sr-only">Operator für Bedingung ${number}</span>
-          <select aria-label=${`Operator für Bedingung ${number}`} ?disabled=${this.saving}
-            .value=${condition.operator} @change=${(event: Event) => this.changeOperator(index, event)}>
-            ${RULE_OPERATORS[condition.field].map(operator => html`
-              <option value=${operator}>${RULE_OPERATOR_LABELS[operator]}</option>
-            `)}
+          <select
+            aria-label=${`Operator für Bedingung ${number}`}
+            ?disabled=${this.saving}
+            .value=${condition.operator}
+            @change=${(event: Event) => this.changeOperator(index, event)}
+          >
+            ${RULE_OPERATORS[condition.field].map(
+              (operator) => html` <option value=${operator}>${RULE_OPERATOR_LABELS[operator]}</option> `
+            )}
           </select>
         </label>
-        ${condition.field === "body" ? html`
-          <textarea aria-label=${`Wert für Bedingung ${number}`} required maxlength=${MAX_RULE_CONDITION_LENGTH}
-            rows="2" placeholder="Text in der Mail" ?disabled=${this.saving} .value=${condition.value}
-            @input=${(event: Event) => this.changeValue(index, event)}></textarea>
-        ` : html`
-          <input aria-label=${`Wert für Bedingung ${number}`} required maxlength=${MAX_RULE_CONDITION_LENGTH}
-            placeholder=${condition.field === "subject" ? "Text im Betreff" : "name@example.com oder example.com"}
-            ?disabled=${this.saving} .value=${condition.value}
-            @input=${(event: Event) => this.changeValue(index, event)}>
-        `}
-        ${this.draft.conditions.length > 1 ? html`
-          <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
-            aria-label=${`Bedingung ${number} entfernen`}
-            @click=${() => this.removeCondition(index)}>Entfernen</button>
-        ` : nothing}
+        ${
+          condition.field === "body"
+            ? html`
+                <textarea
+                  aria-label=${`Wert für Bedingung ${number}`}
+                  required
+                  maxlength=${MAX_RULE_CONDITION_LENGTH}
+                  rows="2"
+                  placeholder="Text in der Mail"
+                  ?disabled=${this.saving}
+                  .value=${condition.value}
+                  @input=${(event: Event) => this.changeValue(index, event)}
+                ></textarea>
+              `
+            : html`
+                <input
+                  aria-label=${`Wert für Bedingung ${number}`}
+                  required
+                  maxlength=${MAX_RULE_CONDITION_LENGTH}
+                  placeholder=${condition.field === "subject" ? "Text im Betreff" : "name@example.com oder example.com"}
+                  ?disabled=${this.saving}
+                  .value=${condition.value}
+                  @input=${(event: Event) => this.changeValue(index, event)}
+                />
+              `
+        }
+        ${
+          this.draft.conditions.length > 1
+            ? html`
+                <button
+                  type="button"
+                  class="secondary-button delete-button"
+                  ?disabled=${this.saving}
+                  aria-label=${`Bedingung ${number} entfernen`}
+                  @click=${() => this.removeCondition(index)}
+                >
+                  Entfernen
+                </button>
+              `
+            : nothing
+        }
       </div>
     `;
   }
@@ -297,7 +392,11 @@ export class RuleManager extends LitElement {
             </tr>
           </thead>
           <tbody>
-            ${repeat(sortedRules, rule => rule.id, (rule, index) => this.renderRule(rule, index))}
+            ${repeat(
+              sortedRules,
+              (rule) => rule.id,
+              (rule, index) => this.renderRule(rule, index)
+            )}
           </tbody>
         </table>
       </div>
@@ -305,42 +404,72 @@ export class RuleManager extends LitElement {
   }
 
   private renderRule(rule: MailRule, index: number) {
-    const account = this.accounts.find(candidate => candidate.id === rule.accountId);
+    const account = this.accounts.find((candidate) => candidate.id === rule.accountId);
     return html`
-      <tr class="managed-rule" ?data-striped=${index % 2 === 1}
-        ?data-active=${this.selection?.id === rule.id || this.confirmingDelete === rule.id}>
+      <tr
+        class="managed-rule"
+        ?data-striped=${index % 2 === 1}
+        ?data-active=${this.selection?.id === rule.id || this.confirmingDelete === rule.id}
+      >
         <th scope="row">${rule.name}</th>
         <td>${rule.isEnabled ? "Aktiv" : "Deaktiviert"}</td>
         <td>
           <ul class="rule-conditions" role="list">
-            ${rule.conditions.map(condition => html`<li>${describeCondition(condition)}</li>`)}
+            ${rule.conditions.map((condition) => html`<li>${describeCondition(condition)}</li>`)}
           </ul>
         </td>
         <td>${rule.targetFolderName ?? "–"}</td>
         <td>${account?.displayName ?? "Alle Konten"}</td>
         <td>${rule.markAsRead ? "Ja" : "Nein"}</td>
         <td class="managed-rule-actions">
-          <button type="button" class="secondary-button rule-menu-trigger" popovertarget="rule-menu"
-            aria-label=${`Aktionen für ${rule.name}`} aria-haspopup="menu" aria-controls="rule-menu"
-            aria-expanded=${this.selection?.id === rule.id} ?disabled=${this.saving}
-            @click=${(event: MouseEvent) => this.toggleMenu(event, rule.id)}>Aktionen</button>
+          <button
+            type="button"
+            class="secondary-button rule-menu-trigger"
+            popovertarget="rule-menu"
+            aria-label=${`Aktionen für ${rule.name}`}
+            aria-haspopup="menu"
+            aria-controls="rule-menu"
+            aria-expanded=${this.selection?.id === rule.id}
+            ?disabled=${this.saving}
+            @click=${(event: MouseEvent) => this.toggleMenu(event, rule.id)}
+          >
+            Aktionen
+          </button>
         </td>
       </tr>
-      ${this.confirmingDelete === rule.id ? html`
-        <tr class="managed-rule-detail">
-          <td colspan="7">
-            <div class="folder-removal rule-removal">
-              <span>Regel „${rule.name}“ löschen?</span>
-              <div class="rule-form-actions">
-                <button type="button" class="secondary-button delete-button" ?disabled=${this.saving}
-                  @click=${() => this.deleteRule(rule)}>Regel löschen</button>
-                <button type="button" class="secondary-button" ?disabled=${this.saving}
-                  @click=${() => { this.confirmingDelete = undefined; }}>Abbrechen</button>
-              </div>
-            </div>
-          </td>
-        </tr>
-      ` : nothing}
+      ${
+        this.confirmingDelete === rule.id
+          ? html`
+              <tr class="managed-rule-detail">
+                <td colspan="7">
+                  <div class="folder-removal rule-removal">
+                    <span>Regel „${rule.name}“ löschen?</span>
+                    <div class="rule-form-actions">
+                      <button
+                        type="button"
+                        class="secondary-button delete-button"
+                        ?disabled=${this.saving}
+                        @click=${() => this.deleteRule(rule)}
+                      >
+                        Regel löschen
+                      </button>
+                      <button
+                        type="button"
+                        class="secondary-button"
+                        ?disabled=${this.saving}
+                        @click=${() => {
+                          this.confirmingDelete = undefined;
+                        }}
+                      >
+                        Abbrechen
+                      </button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            `
+          : nothing
+      }
     `;
   }
 
@@ -351,8 +480,15 @@ export class RuleManager extends LitElement {
       </button>
       <button type="button" role="menuitem" tabindex="-1" @click=${() => this.executeRule(rule.id)}>Ausführen</button>
       <button type="button" role="menuitem" tabindex="-1" @click=${() => this.editRule(rule)}>Bearbeiten</button>
-      <button type="button" role="menuitem" tabindex="-1" class="rule-menu-delete"
-        @click=${() => this.confirmDelete(rule)}>Löschen</button>
+      <button
+        type="button"
+        role="menuitem"
+        tabindex="-1"
+        class="rule-menu-delete"
+        @click=${() => this.confirmDelete(rule)}
+      >
+        Löschen
+      </button>
     `;
   }
 
@@ -443,7 +579,7 @@ export class RuleManager extends LitElement {
 
   private changeField(index: number, event: Event) {
     const field = (event.currentTarget as HTMLSelectElement).value as RuleField;
-    this.changeCondition(index, condition => ({
+    this.changeCondition(index, (condition) => ({
       ...condition,
       field,
       operator: defaultOperator(field)
@@ -452,18 +588,23 @@ export class RuleManager extends LitElement {
 
   private changeOperator(index: number, event: Event) {
     const operator = (event.currentTarget as HTMLSelectElement).value as RuleDraft["conditions"][number]["operator"];
-    this.changeCondition(index, condition => ({ ...condition, operator }));
+    this.changeCondition(index, (condition) => ({ ...condition, operator }));
   }
 
   private changeValue(index: number, event: Event) {
     const value = (event.currentTarget as HTMLInputElement | HTMLTextAreaElement).value;
-    this.changeCondition(index, condition => ({ ...condition, value }));
+    this.changeCondition(index, (condition) => ({ ...condition, value }));
   }
 
-  private changeCondition(index: number, update: (condition: RuleDraft["conditions"][number]) => RuleDraft["conditions"][number]) {
+  private changeCondition(
+    index: number,
+    update: (condition: RuleDraft["conditions"][number]) => RuleDraft["conditions"][number]
+  ) {
     this.draft = {
       ...this.draft,
-      conditions: this.draft.conditions.map((condition, candidate) => candidate === index ? update(condition) : condition)
+      conditions: this.draft.conditions.map((condition, candidate) =>
+        candidate === index ? update(condition) : condition
+      )
     };
   }
 
@@ -502,7 +643,8 @@ export class RuleManager extends LitElement {
     this.error = "";
     this.confirmingDelete = rule.id;
     void this.updateComplete.then(() =>
-      this.querySelector<HTMLButtonElement>(".managed-rule-detail .delete-button")?.focus());
+      this.querySelector<HTMLButtonElement>(".managed-rule-detail .delete-button")?.focus()
+    );
   }
 
   private deleteRule(rule: MailRule) {
